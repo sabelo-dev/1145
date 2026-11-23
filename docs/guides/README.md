@@ -9,6 +9,8 @@ One guide per app, each with workflow diagrams and screenshots.
 | 1145 Logistics | Logistics teams and business shippers | [Open](1145-logistics/README.md) |
 | 1145 Driver | Drivers: trips, deliveries, planned routes | [Open](1145-driver/README.md) |
 
+PDF copies of each guide are in [pdf/](pdf).
+
 All four use one 1145 account per person and one Supabase backend. What a person can open depends on their role.
 
 ## How the apps work together
