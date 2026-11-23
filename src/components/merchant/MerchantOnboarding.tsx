@@ -4,7 +4,6 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadFileToStorage } from "@/integrations/supabase/storage";
 import { useAuth } from "@/contexts/AuthContext";
-import { applyPlatformMarkup } from "@/utils/pricingMarkup";
 import OnboardingProgress from "./onboarding/OnboardingProgress";
 import StepAccountCreation from "./onboarding/StepAccountCreation";
 import StepBusinessInfo, { BusinessInfoValues } from "./onboarding/StepBusinessInfo";

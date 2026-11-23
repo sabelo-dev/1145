@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchProductsByStore } from "@/services/products";
-import { applyPlatformMarkup } from "@/utils/pricingMarkup";
 import { cn } from "@/lib/utils";
 import { useGoldPricingContext } from "@/contexts/GoldPricingContext";
 import { OFFICIAL_STORE_SLUG } from "@/lib/officialStore";
@@ -47,7 +46,7 @@ async function loadMarketplaceProducts(): Promise<Slide[]> {
       id: p.id,
       image: p.images[0],
       title: p.name,
-      price: applyPlatformMarkup(p.price),
+      price: p.price,
       href: `/product/${p.slug}`,
       label: "1145 Marketplace",
     }));

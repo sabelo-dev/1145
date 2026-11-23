@@ -15,7 +15,7 @@ import { withRedirect } from "@/lib/authRedirect";
 const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { cart } = useCart();
+  const { cart, refreshPrices } = useCart();
   const { user } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
   // Shared so the form and the order summary show the same total.
@@ -23,6 +23,7 @@ const CheckoutPage: React.FC = () => {
 
   useEffect(() => {
     if (cart.items.length) track("checkout_start", { items: cart.items.length });
+    void refreshPrices();
     // Once per visit to checkout.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

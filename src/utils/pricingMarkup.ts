@@ -1,7 +1,9 @@
 /**
  * Platform pricing markup configuration.
  * All merchant product prices are automatically marked up
- * by this percentage before being stored in the database.
+ * by this percentage before being stored in the database, once, when the
+ * product is created. The stored price is the price customers see and pay
+ * (before VAT), so never apply the markup when showing or charging a price.
  * Individual merchants may have a custom override set by admin.
  */
 export const DEFAULT_PLATFORM_MARKUP_PERCENTAGE = 5;

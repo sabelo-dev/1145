@@ -1,14 +1,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 import { getPayFastConfig, safeReturnUrl, signPayFast } from "../_shared/payfast.ts";
+import { unitPrice as listedUnitPrice } from "../_shared/unitPrice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Keep in sync with src/utils/pricingMarkup.ts and CheckoutForm (15% VAT).
-const PLATFORM_MARKUP_PERCENTAGE = 5;
+// Keep in sync with CheckoutForm (15% VAT).
 const VAT_RATE = 0.15;
 const MAX_CART_LINES = 100;
 const MAX_LINE_QUANTITY = 99;
@@ -139,16 +139,8 @@ async function priceCart(
       return { error: "An item in your cart is no longer available." };
     }
     const variation = item.variationId ? variations.get(item.variationId) : undefined;
-    const base = variation && variation.product_id === product.id && Number(variation.price) > 0
-      ? Number(variation.price)
-      : Number(product.price);
-    let unitPrice = round2(base * (1 + PLATFORM_MARKUP_PERCENTAGE / 100));
-
-    const deal = flashDeals.get(product.id);
-    if (deal) {
-      const flashPrice = Number(deal.flash_price) || Number(product.price) * (1 - Number(deal.discount_value) / 100);
-      if (flashPrice > 0) unitPrice = Math.min(unitPrice, round2(flashPrice));
-    }
+    const variationPrice = variation && variation.product_id === product.id ? variation.price : null;
+    const unitPrice = listedUnitPrice(product.price, variationPrice, flashDeals.get(product.id));
 
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
       return { error: "An item in your cart has no valid price." };

@@ -1,6 +1,7 @@
-import React, { createContext, useState, useContext, useEffect, useCallback, useMemo } from "react";
+import React, { createContext, useState, useContext, useEffect, useCallback, useMemo, useRef } from "react";
 import { CartItem, Cart } from "@/types";
 import { track } from "@/lib/analytics";
+import { fetchUnitPrices, repriceItems } from "@/lib/cartPrices";
 import { useToast } from "@/components/ui/use-toast";
 
 interface CartContextType {
@@ -9,6 +10,8 @@ interface CartContextType {
   removeFromCart: (productId: string, variationId?: string) => void;
   updateQuantity: (productId: string, quantity: number, variationId?: string) => void;
   clearCart: () => void;
+  /** Brings saved cart lines up to the prices the server will charge now. */
+  refreshPrices: () => Promise<void>;
   isCartOpen: boolean;
   setIsCartOpen: (isOpen: boolean) => void;
   toggleCart: () => void;
@@ -99,6 +102,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, [toast]);
 
+  // A saved cart can be days old; show today's prices, not the ones from when it was filled.
+  const itemsRef = useRef(cart.items);
+  itemsRef.current = cart.items;
+  const refreshPrices = useCallback(async () => {
+    if (itemsRef.current.length === 0) return;
+    const prices = await fetchUnitPrices(itemsRef.current).catch(() => null);
+    if (!prices) return; // Offline: keep what is shown. The server prices the order anyway.
+    setCart(prev => {
+      const items = repriceItems(prev.items, prices);
+      return items === prev.items ? prev : { items, subtotal: items.reduce((sum, i) => sum + i.price * i.quantity, 0) };
+    });
+  }, []);
+
+  useEffect(() => { void refreshPrices(); }, [refreshPrices]);
+
   const toggleCart = useCallback(() => {
     setIsCartOpen(prev => !prev);
   }, []);
@@ -113,11 +131,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     removeFromCart,
     updateQuantity,
     clearCart,
+    refreshPrices,
     isCartOpen,
     setIsCartOpen,
     toggleCart,
     setCartOpen,
-  }), [cart, addToCart, removeFromCart, updateQuantity, clearCart, isCartOpen, toggleCart, setCartOpen]);
+  }), [cart, addToCart, removeFromCart, updateQuantity, clearCart, refreshPrices, isCartOpen, toggleCart, setCartOpen]);
 
   return (
     <CartContext.Provider value={value}>

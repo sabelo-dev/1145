@@ -36,6 +36,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import ProductFormModal from "./ProductFormModal";
+import { applyPlatformMarkup } from "@/utils/pricingMarkup";
 import ProductViewModal from "./ProductViewModal";
 
 const MerchantProducts = () => {
@@ -232,7 +233,7 @@ const MerchantProducts = () => {
       // Get merchant's store
       const { data: merchant, error: merchantError } = await supabase
         .from('merchants')
-        .select('id, business_name')
+        .select('id, business_name, custom_markup_percentage')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -282,8 +283,9 @@ const MerchantProducts = () => {
             sku: row[1]?.trim() || null,
             category: row[2]?.trim() || 'Uncategorized',
             subcategory: row[3]?.trim() || null,
-            price: parseFloat(row[4]) || 0,
-            compare_at_price: row[5] ? parseFloat(row[5]) : null,
+            // New products: the platform markup is added here, as in the product form.
+            price: applyPlatformMarkup(parseFloat(row[4]) || 0, merchant.custom_markup_percentage),
+            compare_at_price: parseFloat(row[5]) > 0 ? applyPlatformMarkup(parseFloat(row[5]), merchant.custom_markup_percentage) : null,
             quantity: parseInt(row[6]) || 0,
             description: row[7]?.replace(/;/g, ',') || '',
             status: 'pending',

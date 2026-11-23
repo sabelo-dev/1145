@@ -4,7 +4,6 @@ import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import { Check, Heart, Plus } from "lucide-react";
 import { Product } from "@/types";
-import { applyPlatformMarkup } from "@/utils/pricingMarkup";
 import { cn } from "@/lib/utils";
 import StarRating from "@/components/ui/star-rating";
 import { GoldPriceDisplay } from "@/components/gold";
@@ -66,7 +65,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className }) => {
     addToCart({
       productId: product.id,
       name: product.name,
-      price: applyPlatformMarkup(selected?.price || product.price),
+      price: selected?.price || product.price,
       image: selected?.imageUrl || product.images[0],
       variationId: selected?.id,
       variationAttributes: selected?.attributes,
@@ -76,11 +75,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className }) => {
     setTimeout(() => setJustAdded(false), 1200);
   };
 
-  const price = applyPlatformMarkup(selected?.price || product.price);
-  const markedUpCompareAt = product.compareAtPrice ? applyPlatformMarkup(product.compareAtPrice) : undefined;
+  const price = selected?.price || product.price;
+  const compareAt = product.compareAtPrice;
   const isNew = new Date(product.createdAt) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const isOnSale = !!markedUpCompareAt && markedUpCompareAt > price;
-  const discountPercent = isOnSale ? Math.round(((markedUpCompareAt! - price) / markedUpCompareAt!) * 100) : 0;
+  const isOnSale = !!compareAt && compareAt > price;
+  const discountPercent = isOnSale ? Math.round(((compareAt! - price) / compareAt!) * 100) : 0;
   const image = selected?.imageUrl || product.images[0];
   const wished = isInWishlist(product.id);
 
@@ -173,7 +172,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className }) => {
         )}
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-1 tabular-nums">
-          <GoldPriceDisplay price={price} compareAtPrice={markedUpCompareAt} size="md" />
+          <GoldPriceDisplay price={price} compareAtPrice={compareAt} size="md" />
         </div>
 
         {options.length > 1 && (

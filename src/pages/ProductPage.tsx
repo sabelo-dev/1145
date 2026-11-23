@@ -25,7 +25,6 @@ import { Product, ProductVariation } from "@/types";
 import { fetchProductBySlug, fetchRelatedProducts } from "@/services/products";
 import { rememberInterest, track } from "@/lib/analytics";
 import { getProductSchema, getBreadcrumbSchema } from "@/utils/structuredData";
-import { applyPlatformMarkup } from "@/utils/pricingMarkup";
 
 const ProductPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -194,7 +193,7 @@ const ProductPage: React.FC = () => {
     addToCart({
       productId: product.id,
       name: product.name,
-      price: applyPlatformMarkup(selectedVariation?.price || product.price),
+      price: selectedVariation?.price || product.price,
       image: selectedVariation?.imageUrl || fallbackImage,
       variationId: selectedVariation?.id,
       variationAttributes: selectedVariation?.attributes,
@@ -208,9 +207,9 @@ const ProductPage: React.FC = () => {
     if (quantity > 1) setQuantity(quantity - 1);
   };
 
-  const currentPrice = applyPlatformMarkup(selectedVariation?.price || product.price);
-  const compareAtPriceMarkup = product.compareAtPrice ? applyPlatformMarkup(product.compareAtPrice) : undefined;
-  const discountPercent = compareAtPriceMarkup ? Math.round(((compareAtPriceMarkup - currentPrice) / compareAtPriceMarkup) * 100) : 0;
+  const currentPrice = selectedVariation?.price || product.price;
+  const compareAtPrice = product.compareAtPrice;
+  const discountPercent = compareAtPrice ? Math.round(((compareAtPrice - currentPrice) / compareAtPrice) * 100) : 0;
   const isInStock = selectedVariation ? selectedVariation.quantity > 0 : product.inStock;
   // Out-of-stock XIXLV Marketplace items can be pre-ordered: paid in full now, shipped when restocked.
   const canPreorder = !isInStock && !!product.allowPreorder;
@@ -357,11 +356,11 @@ const ProductPage: React.FC = () => {
               <div className="flex items-baseline space-x-2">
                 <GoldPriceDisplay
                   price={currentPrice}
-                  compareAtPrice={compareAtPriceMarkup}
+                  compareAtPrice={compareAtPrice}
                   size="lg"
                   className="text-2xl font-bold"
                 />
-                {compareAtPriceMarkup && compareAtPriceMarkup > currentPrice && (
+                {compareAtPrice && compareAtPrice > currentPrice && (
                   <>
                     <Badge className="bg-gold text-gold-foreground hover:bg-gold">
                       {discountPercent}% off

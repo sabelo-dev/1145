@@ -4,7 +4,6 @@ import { ArrowRight, Download, Smartphone } from "lucide-react";
 import HomeSearch from "@/components/home/HomeSearch";
 import { valueProp } from "@/content/home";
 import { useGoldPricingContext } from "@/contexts/GoldPricingContext";
-import { applyPlatformMarkup } from "@/utils/pricingMarkup";
 import { track } from "@/lib/analytics";
 import { DOWNLOADABLE_APPS } from "@/config/appDownloads";
 import ResponsiveImage from "@/components/ui/responsive-image";
@@ -101,7 +100,7 @@ const ValuePropHero: React.FC<{ spotlight?: Product | null }> = ({ spotlight }) 
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-white">{spotlight.name}</span>
-                <span className="block text-sm font-bold text-gold">{formatPrice(applyPlatformMarkup(spotlight.price))}</span>
+                <span className="block text-sm font-bold text-gold">{formatPrice(spotlight.price)}</span>
               </span>
               <ArrowRight className="h-4 w-4 shrink-0 text-white/70" aria-hidden />
             </Link>

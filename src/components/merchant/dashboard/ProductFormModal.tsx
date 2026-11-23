@@ -665,6 +665,11 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
     await Promise.all(uploadPromises);
   };
 
+  // The platform markup is added once, when the product is created. When editing,
+  // the form already holds the listed price customers see, so it is saved as it is.
+  const toListedPrice = (price: number, customMarkup?: number | null) =>
+    mode === "edit" ? price : applyPlatformMarkup(price, customMarkup);
+
   const saveVariations = async (productId: string, customMarkup?: number | null) => {
     // Delete existing variations if in edit mode
     if (mode === "edit") {
@@ -699,7 +704,7 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
           .insert({
             product_id: productId,
             attributes: attributesObject,
-            price: applyPlatformMarkup(variation.price, customMarkup),
+            price: toListedPrice(variation.price, customMarkup),
             quantity: variation.quantity,
             sku: variation.sku || `${productId.slice(0, 8)}-${variation.color}-${variation.size}`.toUpperCase().replace(/\s+/g, '-'),
             image_url: variation.imageUrl,
@@ -746,7 +751,7 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
             .insert({
               product_id: productId,
               attributes: { ...attributesObject, _images: attributeImageUrls },
-              price: applyPlatformMarkup(variation.price, customMarkup),
+              price: toListedPrice(variation.price, customMarkup),
               quantity: variation.quantity,
               sku: variation.sku
             })
@@ -897,8 +902,8 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
             name: validatedData.name,
             slug: validatedData.name.toLowerCase().replace(/\s+/g, '-'),
             description: validatedData.description,
-            price: applyPlatformMarkup(validatedData.price, merchantData.custom_markup_percentage),
-            compare_at_price: validatedData.compareAtPrice ? applyPlatformMarkup(validatedData.compareAtPrice, merchantData.custom_markup_percentage) : undefined,
+            price: toListedPrice(validatedData.price, merchantData.custom_markup_percentage),
+            compare_at_price: validatedData.compareAtPrice ? toListedPrice(validatedData.compareAtPrice, merchantData.custom_markup_percentage) : undefined,
             sku: validatedData.sku,
             quantity: validatedData.quantity,
             category: validatedData.category,
@@ -961,8 +966,8 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
             name: validatedData.name,
             slug: validatedData.name.toLowerCase().replace(/\s+/g, '-'),
             description: validatedData.description,
-            price: applyPlatformMarkup(validatedData.price, merchantData.custom_markup_percentage),
-            compare_at_price: validatedData.compareAtPrice ? applyPlatformMarkup(validatedData.compareAtPrice, merchantData.custom_markup_percentage) : undefined,
+            price: toListedPrice(validatedData.price, merchantData.custom_markup_percentage),
+            compare_at_price: validatedData.compareAtPrice ? toListedPrice(validatedData.compareAtPrice, merchantData.custom_markup_percentage) : undefined,
             sku: validatedData.sku,
             quantity: validatedData.quantity,
             category: validatedData.category,
@@ -1241,6 +1246,9 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 onChange={(e) => handleInputChange("price", parseFloat(e.target.value) || 0)}
               />
               {errors.price && <p className="text-sm text-destructive">{errors.price}</p>}
+              <p className="text-xs text-muted-foreground">
+                {mode === "edit" ? "This is the price customers see, before VAT." : "The 1145 fee is added once, when you save."}
+              </p>
             </div>
 
             <div className="space-y-2">
