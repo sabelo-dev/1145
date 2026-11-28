@@ -1,12 +1,26 @@
 
-import React from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { XCircle, ArrowLeft } from "lucide-react";
 
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+
 const CheckoutCancelPage: React.FC = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const orderId = params.get("order_id");
+  const [releaseStatus, setReleaseStatus] = useState<"ready" | "working" | "released" | "error">("ready");
+
+  async function releaseOrder() {
+    if (!orderId || !user) return;
+    setReleaseStatus("working");
+    const { data, error } = await supabase.rpc("customer_cancel_order", { p_order_id: orderId });
+    setReleaseStatus(error || !(data as { success?: boolean })?.success ? "error" : "released");
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">
@@ -20,7 +34,7 @@ const CheckoutCancelPage: React.FC = () => {
             </h1>
             
             <p className="text-lg text-gray-600 mb-8">
-              Your payment was cancelled. No charges have been made to your account.
+              You left PayFast before this page could confirm payment. Check your orders if you were charged.
             </p>
 
             <div className="bg-gold/10 border border-gold/10 rounded-lg p-4 mb-8">
@@ -29,6 +43,13 @@ const CheckoutCancelPage: React.FC = () => {
               </p>
             </div>
 
+            {orderId && user && releaseStatus !== "released" && (
+              <Button variant="outline" className="mb-4" onClick={releaseOrder} disabled={releaseStatus === "working"}>
+                {releaseStatus === "working" ? "Cancelling..." : "Cancel pending order and release stock"}
+              </Button>
+            )}
+            {releaseStatus === "released" && <p role="status" className="mb-4">The pending order was cancelled.</p>}
+            {releaseStatus === "error" && <p role="alert" className="mb-4">Could not cancel this order. Check its status in your account.</p>}
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button
                 onClick={() => navigate("/checkout")}

@@ -23,6 +23,9 @@ const tablesBlock = pub.slice(tablesStart, viewsStart);
 const tableRe = /^ {6}([a-z0-9_]+): \{\n {8}Row: \{\n([\s\S]*?)\n {8}\}/gm;
 for (const m of tablesBlock.matchAll(tableRe)) {
   const table = m[1];
+  // This table is in the client types but its constraints must come from
+  // the checkout migration, which this harness replays.
+  if (table === "marketplace_payfast_receipts") continue;
   const cols = [];
   for (const line of m[2].split("\n")) {
     const c = line.match(/^\s+([a-zA-Z0-9_]+): (.+)$/);

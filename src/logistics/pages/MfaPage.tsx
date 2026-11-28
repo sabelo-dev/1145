@@ -21,7 +21,7 @@ const MfaPage: React.FC = () => {
         <div>
           <ShieldCheck className="h-8 w-8 text-primary" />
           <h1 className="mt-3 text-2xl font-semibold">Two-factor authentication</h1>
-          <p className="text-sm text-muted-foreground mt-1">Your organisation requires a second factor to use 1145 Logistics.</p>
+          <p className="text-sm text-muted-foreground mt-1">Your organisation requires a second factor to use 1145 Fulfilment.</p>
         </div>
         <MfaSetup
           onVerified={async () => {

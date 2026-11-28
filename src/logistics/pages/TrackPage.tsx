@@ -16,7 +16,7 @@ const TrackPage: React.FC = () => {
       <header className="border-b bg-background">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-2">
           <div className="h-7 w-7 rounded-md bg-primary text-primary-foreground grid place-items-center text-xs font-bold">LX</div>
-          <span className="font-semibold">1145 Logistics</span>
+          <span className="font-semibold">1145 Fulfilment</span>
         </div>
       </header>
 

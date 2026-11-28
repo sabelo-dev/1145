@@ -372,85 +372,46 @@ serve(async (req) => {
       return ok();
     }
 
-    // Handle regular order payments — ORDER-{uuid} format
+    // Regular marketplace orders. Settlement serializes with cancellation and stock holds.
     if (paymentId.startsWith("ORDER-")) {
-      const orderId = paymentId.replace("ORDER-", "");
-
+      const orderId = paymentId.slice("ORDER-".length);
       if (paymentStatus === "COMPLETE") {
-        const { data: order } = await supabaseAdmin
-          .from("orders")
-          .select("id, user_id, total, ucoin_value_zar, payment_status")
-          .eq("id", orderId)
-          .maybeSingle();
-
-        if (!order) {
-          console.error(`Order ${orderId} not found`);
-          return ok();
-        }
-        if (order.payment_status === "paid") {
-          console.log(`Order ${orderId} already paid; ignoring duplicate ITN`);
-          return ok();
-        }
-        const expected = Math.max(Number(order.total || 0) - Number(order.ucoin_value_zar || 0), 0);
-        if (!amountsMatch(amountGross, expected)) {
-          console.error(`Amount mismatch for order ${orderId}: paid R${amountGross}, expected R${expected}`);
-          return ok();
-        }
-
-        const { data: updated, error: orderError } = await supabaseAdmin
-          .from("orders")
-          .update({
-            payment_status: "paid",
-            status: "processing",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", orderId)
-          .neq("payment_status", "paid")
-          .select("id");
-
-        if (orderError) {
-          console.error("Failed to update order:", orderError);
+        const { data: settlement, error } = await supabaseAdmin.rpc("settle_marketplace_checkout", {
+          p_order_id: orderId,
+          p_provider_reference: pfPaymentId ?? "",
+          p_amount: amountGross,
+        });
+        if (error || !settlement) {
+          console.error("Marketplace settlement failed:", orderId, error?.code);
           return new Response("Database error", { status: 500, headers: corsHeaders });
         }
-        if (!updated?.length) return ok();
-
-        console.log(`Order ${orderId} payment confirmed`);
-        // Paid → take the units out of stock (pre-order lines don't consume stock).
-        const { error: stockError } = await supabaseAdmin.rpc("apply_paid_order_stock", { p_order_id: orderId });
-        if (stockError) console.error(`Stock update failed for order ${orderId}:`, stockError);
-
-        // Count the purchase in the growth funnel against the shopper's visit.
-        const { data: attempt } = await supabaseAdmin
-          .from("order_payment_attempts")
-          .select("metadata")
-          .eq("order_id", orderId)
-          .eq("reference", paymentId)
-          .not("metadata->>growth_session", "is", null)
-          .limit(1)
-          .maybeSingle();
-        await recordPurchaseEvent(supabaseAdmin, {
-          orderId,
-          userId: (order as { user_id?: string | null }).user_id ?? null,
-          amount: Number(order.total || 0),
-          sessionId: (attempt?.metadata as { growth_session?: string } | null)?.growth_session,
-          source: "payfast_itn",
-        });
-      } else if (paymentStatus === "CANCELLED" || paymentStatus === "FAILED") {
-        const { error: cancelError } = await supabaseAdmin
-          .from("orders")
-          .update({
-            payment_status: paymentStatus.toLowerCase(),
-            status: "cancelled",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", orderId)
-          .eq("payment_status", "pending");
-
-        if (cancelError) {
-          console.error("Failed to cancel order:", cancelError);
-        } else {
-          console.log(`Order ${orderId} cancelled/failed`);
+        if (settlement.outcome === "refund_due") {
+          console.warn("Marketplace payment requires refund:", orderId, pfPaymentId, settlement.reason);
         }
+        if (settlement.outcome === "paid") {
+          const { data: attempt } = await supabaseAdmin
+            .from("order_payment_attempts")
+            .select("metadata")
+            .eq("order_id", orderId)
+            .eq("reference", paymentId)
+            .not("metadata->>growth_session", "is", null)
+            .limit(1)
+            .maybeSingle();
+          await recordPurchaseEvent(supabaseAdmin, {
+            orderId,
+            userId: settlement.user_id,
+            amount: Number(settlement.total),
+            sessionId: (attempt?.metadata as { growth_session?: string } | null)?.growth_session,
+            source: "payfast_itn",
+          });
+        }
+      } else if (paymentStatus === "CANCELLED" || paymentStatus === "FAILED") {
+        const { error } = await supabaseAdmin.from("orders").update({
+          payment_status: paymentStatus.toLowerCase(),
+          status: "cancelled",
+          updated_at: new Date().toISOString(),
+        }).eq("id", orderId).eq("status", "pending").eq("payment_status", "pending");
+        if (error) return new Response("Database error", { status: 500, headers: corsHeaders });
       }
       return ok();
     }

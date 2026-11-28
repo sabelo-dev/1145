@@ -51,7 +51,7 @@ function useOnline() {
 interface MerchantOrderConsoleProps {
   /** Standalone tablet mode (/merchant/console) rather than a dashboard tab. */
   standalone?: boolean;
-  /** Install controls when running as the "1145 Orders" app (see useConsoleApp). */
+  /** Install controls when running as the "1145 POS" app (see useConsoleApp). */
   app?: { canInstall: boolean; showIosHint: boolean; install: () => Promise<void> };
   /** Inside the console app menu, which shows the store, switcher, install and sign-out itself. */
   inShell?: boolean;
@@ -191,7 +191,7 @@ const MerchantOrderConsole: React.FC<MerchantOrderConsoleProps> = ({ standalone 
         </div>
         {appControls && app?.showIosHint && (
           <p className="w-full text-xs text-muted-foreground">
-            To install 1145 Orders on this iPad or iPhone: tap Share, then “Add to Home Screen”.
+            To install 1145 POS on this iPad or iPhone: tap Share, then “Add to Home Screen”.
           </p>
         )}
       </div>

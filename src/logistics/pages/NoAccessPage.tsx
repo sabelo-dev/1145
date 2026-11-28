@@ -19,7 +19,7 @@ const NoAccessPage: React.FC = () => {
         <ShieldAlert className="h-10 w-10 mx-auto text-muted-foreground" />
         <h1 className="mt-4 text-xl font-semibold">No logistics access yet</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {session.user.email} is signed in but isn't a member of the 1145 Logistics team. Ask an operations owner to add
+          {session.user.email} is signed in but isn't a member of the 1145 Fulfilment team. Ask an operations owner to add
           you from the Team page.
         </p>
         <Button variant="outline" className="mt-6" onClick={signOut}>

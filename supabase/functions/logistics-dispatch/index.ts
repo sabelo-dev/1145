@@ -1,4 +1,4 @@
-// 1145 Logistics — server-side dispatch.
+// 1145 Fulfilment — server-side dispatch.
 //
 // Actions (POST { action, ...params }):
 //   auto_assign     { jobIds?, maxRadiusKm? }   nearest available driver per pending delivery job

@@ -1,7 +1,7 @@
 {
   "id": "/merchant/console",
-  "name": "1145 Orders",
-  "short_name": "1145 Orders",
+  "name": "1145 POS",
+  "short_name": "1145 POS",
   "description": "The 1145 order console for store counters and tablets: new-order alerts, accept, prepare and dispatch.",
   "start_url": "/merchant/console?source=orders-app",
   "scope": "/",

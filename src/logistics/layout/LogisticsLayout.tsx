@@ -6,6 +6,7 @@ import {
   Radar,
   Route as RouteIcon,
   Warehouse,
+  Boxes,
   Truck,
   Users,
   UserCog,
@@ -31,6 +32,7 @@ const NAV: Array<{ to: string; label: string; icon: React.ElementType; roles?: L
   { to: "/dispatch", label: "Dispatch", icon: Radar },
   { to: "/routes", label: "Routes", icon: RouteIcon },
   { to: "/scan", label: "Scan station", icon: ScanLine },
+  { to: "/warehouses", label: "Warehouses", icon: Boxes, roles: ["owner", "hub_operator"] },
   { to: "/hubs", label: "Hubs", icon: Warehouse },
   { to: "/fleet", label: "Fleet", icon: Truck },
   { to: "/drivers", label: "Drivers", icon: Users },
@@ -114,7 +116,7 @@ const Brand = () => (
   <div className="flex items-center gap-2 px-5 h-14 border-b lg:border-b">
     <div className="h-7 w-7 rounded-md bg-primary text-primary-foreground grid place-items-center text-xs font-bold">LX</div>
     <div className="leading-tight">
-      <div className="text-sm font-semibold">1145 Logistics</div>
+      <div className="text-sm font-semibold">1145 Fulfilment</div>
       <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Operations</div>
     </div>
   </div>

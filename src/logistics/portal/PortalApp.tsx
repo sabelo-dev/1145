@@ -74,7 +74,7 @@ const PortalApp: React.FC = () => {
         <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
           <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
             <div className="h-7 w-7 rounded-md bg-primary text-primary-foreground grid place-items-center text-xs font-bold">LX</div>
-            <span className="font-semibold hidden sm:inline">1145 Logistics</span>
+            <span className="font-semibold hidden sm:inline">1145 Fulfilment</span>
             <span className="text-xs text-muted-foreground hidden sm:inline">Business</span>
             <div className="ml-auto flex items-center gap-2">
               {accounts.length > 1 ? (

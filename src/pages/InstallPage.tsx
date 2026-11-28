@@ -117,7 +117,7 @@ const InstallPage: React.FC = () => {
             </div>
 
             <p className="text-center text-sm">
-              Want the full apps? <Link to="/downloads" className="text-primary underline">Download 1145, Driver and Orders</Link>
+              Want the full apps? <Link to="/downloads" className="text-primary underline">Download 1145, 1145 Driver and 1145 POS</Link>
             </p>
           </CardContent>
         </Card>

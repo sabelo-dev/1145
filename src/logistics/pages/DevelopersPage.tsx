@@ -125,7 +125,7 @@ const DevelopersPage: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Developers" description="Connect stores, ERPs and marketplaces to 1145 Logistics." />
+      <PageHeader title="Developers" description="Connect stores, ERPs and marketplaces to 1145 Fulfilment." />
 
       <section className="rounded-xl border bg-card mb-4">
         <div className="flex items-center justify-between px-4 py-3 border-b">

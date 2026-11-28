@@ -117,7 +117,7 @@ const PortalSettings: React.FC = () => {
             <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: colorOk ? form.brand_color : "#1e3a5f" }}>
               {form.brand_logo_url && logoOk && <img src={form.brand_logo_url} alt="" className="h-7 w-auto max-w-[120px] rounded bg-white/90 p-0.5 object-contain" />}
               <span className="font-semibold">{form.brand_name || account.name}</span>
-              <span className="ml-auto text-xs opacity-80">delivered by 1145 Logistics</span>
+              <span className="ml-auto text-xs opacity-80">delivered by 1145 Fulfilment</span>
             </div>
             {form.tracking_message && <p className="px-4 py-2 text-sm">{form.tracking_message}</p>}
           </div>

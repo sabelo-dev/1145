@@ -47,32 +47,18 @@ const DEFAULT_MONITOR_CONFIG: TripMonitorConfig = {
 export const passengerSecurityService = {
   // ========== PIN VERIFICATION ==========
 
-  async generateTripPin(rideId: string): Promise<string | null> {
-    const { data, error } = await supabase.rpc('generate_trip_pin', { p_ride_id: rideId });
-    if (error) {
-      console.error('[Security] PIN generation failed:', error.message);
-      return null;
-    }
-    return data as string;
+  async getTripPin(rideId: string, refresh = false) {
+    const { data, error } = await supabase.rpc("ride_pin_state", { p_ride_id: rideId, p_refresh: refresh });
+    if (error) throw error;
+    return data as { pin_code: string | null; verified: boolean; attempts: number };
   },
 
   async verifyTripPin(rideId: string, pin: string): Promise<boolean> {
-    const { data, error } = await supabase.rpc('verify_trip_pin', { p_ride_id: rideId, p_pin: pin });
-    if (error) {
-      console.error('[Security] PIN verification failed:', error.message);
-      return false;
-    }
-    return data as boolean;
+    const { data, error } = await supabase.rpc("verify_trip_pin", { p_ride_id: rideId, p_pin: pin });
+    if (error) throw error;
+    return data === true;
   },
 
-  async getTripPin(rideId: string): Promise<{ pin_code: string; verified: boolean; attempts: number } | null> {
-    const { data } = await supabase
-      .from('trip_pins')
-      .select('pin_code, verified, attempts')
-      .eq('ride_id', rideId)
-      .single();
-    return data as any;
-  },
 
   // ========== SOS SYSTEM ==========
 

@@ -1,173 +1,76 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Lock, CheckCircle, XCircle, RefreshCw } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { passengerSecurityService } from "@/services/passengerSecurityService";
-import { useToast } from "@/hooks/use-toast";
 
 interface TripPinVerificationProps {
   rideId: string;
-  role: 'passenger' | 'driver';
+  role: "passenger" | "driver";
   onVerified?: () => void;
 }
 
-const TripPinVerification: React.FC<TripPinVerificationProps> = ({
-  rideId,
-  role,
-  onVerified,
-}) => {
-  const { toast } = useToast();
+export default function TripPinVerification({ rideId, role, onVerified }: TripPinVerificationProps) {
   const [pin, setPin] = useState("");
-  const [generatedPin, setGeneratedPin] = useState<string | null>(null);
-  const [verified, setVerified] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [attempts, setAttempts] = useState(0);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    loadPinState();
-  }, [rideId]);
-
-  const loadPinState = async () => {
-    setLoading(true);
-    const pinData = await passengerSecurityService.getTripPin(rideId);
-    if (pinData) {
-      setVerified(pinData.verified);
-      setAttempts(pinData.attempts);
-      if (role === 'passenger') {
-        setGeneratedPin(pinData.pin_code);
-      }
-    } else if (role === 'passenger') {
-      // Auto-generate PIN for passenger
-      const newPin = await passengerSecurityService.generateTripPin(rideId);
-      setGeneratedPin(newPin);
-    }
-    setLoading(false);
-  };
-
-  const handleVerify = async () => {
-    if (pin.length !== 4) return;
-    setVerifying(true);
-    const success = await passengerSecurityService.verifyTripPin(rideId, pin);
-    setVerifying(false);
-
-    if (success) {
-      setVerified(true);
-      toast({ title: "✅ PIN Verified", description: "Trip can now begin" });
-      onVerified?.();
-    } else {
-      setAttempts((prev) => prev + 1);
+  const [invalid, setInvalid] = useState(false);
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const queryKey = ["ride-pin", rideId, role, user?.id];
+  const state = useQuery({
+    queryKey,
+    queryFn: () => passengerSecurityService.getTripPin(rideId),
+    refetchInterval: 10_000,
+    gcTime: 0,
+  });
+  const refresh = useMutation({
+    mutationFn: () => passengerSecurityService.getTripPin(rideId, true),
+    onSuccess: (value) => client.setQueryData(queryKey, value),
+  });
+  const verify = useMutation({
+    mutationFn: () => passengerSecurityService.verifyTripPin(rideId, pin),
+    onSuccess: async (verified) => {
+      setInvalid(!verified);
       setPin("");
-      toast({
-        title: "❌ Invalid PIN",
-        description: attempts >= 2 ? "Maximum attempts reached" : "Please try again",
-        variant: "destructive",
-      });
-    }
-  };
+      await client.invalidateQueries({ queryKey });
+    },
+  });
 
-  const handleRegenerate = async () => {
-    const newPin = await passengerSecurityService.generateTripPin(rideId);
-    setGeneratedPin(newPin);
-    setAttempts(0);
-    setVerified(false);
-    toast({ title: "New PIN generated" });
-  };
-
-  if (loading) {
-    return (
-      <Card>
-        <CardContent className="py-6 text-center text-muted-foreground">
-          Loading PIN verification...
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (verified) {
-    return (
-      <Card className="border-green-200 bg-green-50 dark:bg-green-900/20">
-        <CardContent className="py-4 flex items-center gap-3">
-          <CheckCircle className="h-6 w-6 text-green-500" />
-          <div>
-            <p className="font-medium text-green-700 dark:text-green-300">PIN Verified</p>
-            <p className="text-sm text-green-600 dark:text-green-400">Trip identity confirmed — safe to start</p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // Passenger view: show the PIN to share
-  if (role === 'passenger') {
-    return (
-      <Card className="border-primary/30">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Lock className="h-4 w-4" /> Your Trip PIN
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Share this PIN with your driver to verify identity before starting the trip.
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <div className="text-4xl font-mono font-bold tracking-[0.5em] text-primary">
-              {generatedPin || '----'}
-            </div>
-          </div>
-          <div className="flex items-center justify-between">
-            <Badge variant="outline" className="text-xs">
-              <Lock className="h-3 w-3 mr-1" /> Secure verification
-            </Badge>
-            <Button variant="ghost" size="sm" onClick={handleRegenerate}>
-              <RefreshCw className="h-3 w-3 mr-1" /> New PIN
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // Driver view: enter the PIN
   return (
-    <Card className="border-primary/30">
+    <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Lock className="h-4 w-4" /> Verify Passenger PIN
-        </CardTitle>
+        <CardTitle className="text-base">{role === "passenger" ? "Your trip PIN" : "Verify passenger PIN"}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Ask the passenger for their 4-digit PIN and enter it below to start the trip.
-        </p>
-        <div className="flex justify-center">
-          <InputOTP value={pin} onChange={setPin} maxLength={4}>
-            <InputOTPGroup>
-              <InputOTPSlot index={0} />
-              <InputOTPSlot index={1} />
-              <InputOTPSlot index={2} />
-              <InputOTPSlot index={3} />
-            </InputOTPGroup>
-          </InputOTP>
-        </div>
-        {attempts > 0 && (
-          <p className="text-xs text-center text-destructive">
-            {3 - attempts} attempts remaining
-          </p>
-        )}
-        <Button
-          onClick={handleVerify}
-          disabled={pin.length !== 4 || verifying || attempts >= 3}
-          className="w-full"
-        >
-          {verifying ? 'Verifying...' : 'Verify PIN'}
-        </Button>
+      <CardContent className="space-y-3">
+        {state.isPending ? <p role="status">Loading PIN...</p>
+          : state.isError ? <p role="alert">Could not load the trip PIN.</p>
+          : state.data.verified ? <>
+              <p>Passenger PIN verified.</p>
+              {role === "driver" && <Button type="button" disabled={!onVerified} onClick={onVerified}>Start Trip</Button>}
+            </>
+          : role === "passenger" ? <>
+              <p className="text-sm text-muted-foreground">Share this PIN with your assigned driver at pickup.</p>
+              <p className="text-3xl font-mono font-bold tracking-widest">{state.data.pin_code ?? "Unavailable"}</p>
+              {state.data.attempts >= 3 && <Button type="button" variant="outline" disabled={refresh.isPending}
+                onClick={() => refresh.mutate()}>Get a new PIN</Button>}
+              {refresh.isError && <p role="alert">Could not refresh your PIN.</p>}
+            </>
+          : <>
+              <p className="text-sm text-muted-foreground">Ask the passenger for their four-digit PIN.</p>
+              <InputOTP aria-label="Passenger PIN" inputMode="numeric" value={pin}
+                onChange={(value) => setPin(value.replace(/\D/g, ""))} maxLength={4}>
+                <InputOTPGroup>
+                  {[0, 1, 2, 3].map((index) => <InputOTPSlot key={index} index={index} />)}
+                </InputOTPGroup>
+              </InputOTP>
+              {state.data.attempts >= 3 ? <p role="alert">Ask the passenger to get a new PIN.</p>
+                : invalid ? <p role="alert">PIN did not match. Ask the passenger to check their current code.</p>
+                : verify.isError ? <p role="alert">Could not verify the PIN. Try again.</p> : null}
+              <Button type="button" disabled={pin.length !== 4 || verify.isPending || state.data.attempts >= 3}
+                onClick={() => { setInvalid(false); verify.mutate(); }}>Verify PIN</Button>
+            </>}
       </CardContent>
     </Card>
   );
-};
-
-export default TripPinVerification;
+}

@@ -1,4 +1,4 @@
-// 1145 Logistics: public business API (v1).
+// 1145 Fulfilment: public business API (v1).
 //
 //   Authorization: Bearer lx_live_…        (created on the console's Developers page)
 //
@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
         .single();
       if (error) {
         const credit = ["account_on_hold", "account_overdue", "credit_limit_exceeded"].find((c) => error.message.includes(c));
-        if (credit) throw new ApiError(402, credit, "Your 1145 Logistics account cannot book new shipments. Contact accounts.");
+        if (credit) throw new ApiError(402, credit, "Your 1145 Fulfilment account cannot book new shipments. Contact accounts.");
         throw new ApiError(400, "create_failed", error.message);
       }
       return json(present(created), 201);

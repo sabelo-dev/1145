@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates every logo, icon and splash image of the website and the three
-// apps (1145, 1145 Driver, 1145 Orders) from the one official logo, so they
+// apps (1145, 1145 Driver, 1145 POS) from the one official logo, so they
 // all match:
 //   node scripts/generate-brand-assets.mjs
 //

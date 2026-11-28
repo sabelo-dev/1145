@@ -1,4 +1,4 @@
-# 1145 Logistics
+# 1145 Fulfilment
 
 Standalone operations console for dispatchers, fleet managers and hub staff. It is
 a separate SPA with its own build and domain, and it shares the Supabase
@@ -40,6 +40,32 @@ it under a sub-path instead of its own domain, set
 4. Add at least one hub on **Hubs** so routes have a start point.
 5. Optional: `supabase gen types typescript` to type the new tables. After that,
    `src/logistics/lib/db.ts` can use the typed client.
+
+## Warehouse setup
+
+Register the facility on **Hubs** with type **Warehouse**, then open **Warehouses**
+to add receiving, storage, staging, quarantine or dispatch locations. Each location
+has a scannable code and an optional unit capacity. Operations owners can create
+and activate locations. Hub operators can see locations at their assigned warehouse.
+Apply the additive `20261128110000_fulfilment_locations.sql` migration before rolling
+out the screen.
+
+### Upgrade analysis
+
+The existing shipment, route, driver, proof-of-delivery and billing workflows
+already provide the transport layer. Business portal accounts and marketplace stores
+have different membership models. Link those explicitly before exposing merchant
+warehouse stock. Existing hub records provide facility identity, while internal
+locations need their own scoping and identifiers. The existing web deployment path,
+Android package ID and download URL, tracking paths, Supabase APIs, and environment
+variable names continue to identify the same application.
+
+The location capacity field is a configuration value. Receiving, occupied capacity,
+stock movements, reservations, and picking need transactional inventory records
+before any warehouse can promise stock at checkout. Service quotes and order
+allocation should reuse the existing delivery pricing and verified payment lifecycle.
+The physical pilot, partner onboarding, billing changes and live rollout still
+require staging validation and operational approvals.
 
 ## Roles
 
@@ -251,7 +277,7 @@ or assigned by hand.
   - Storage access is limited by `logistics_can_read_proof()` to people who can see the shipment.
 - **Branded tracking**: account admins set brand name, logo (https), colour, support phone
   and email, and a short message under **Portal > Settings**. Their customers see that branding
-  on the tracking page (both apps), labelled "delivered by 1145 Logistics".
+  on the tracking page (both apps), labelled "delivered by 1145 Fulfilment".
 - **Daily exceptions email**: each morning (with the billing run), accounts receive a list of
   their parcels from the last 24 hours that were missed, had a problem, are returning, or are at
   risk of being late. It goes to the ops email (or the billing email if none is set), is only

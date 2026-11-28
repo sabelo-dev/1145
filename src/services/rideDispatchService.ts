@@ -23,6 +23,7 @@ export interface RideRequest {
   estimatedDuration: number;
   estimatedFare: number;
   paymentMethod: "wallet" | "card" | "cash";
+  cardId?: string;
   scheduledAt?: string;
   notes?: string;
 }
@@ -45,8 +46,7 @@ export const rideDispatchService = {
     const surge = await surgeEngine.getSurgeForLocation(request.pickup);
 
     // 2. Create the ride record. The database prices it from the distance, time,
-    //    surge and fuel index (20261012170000_ride_fuel_index.sql); estimated_fare
-    //    here is only what the rider was shown.
+    //    surge and fuel index (20261012170000_ride_fuel_index.sql).
     const { data: ride, error } = await (supabase.from("rides") as any).insert({
       passenger_id: request.passengerId,
       vehicle_type_id: request.vehicleTypeId,
@@ -58,10 +58,10 @@ export const rideDispatchService = {
       dropoff_lng: request.dropoff.lng,
       estimated_distance_km: request.estimatedDistance,
       estimated_duration_minutes: request.estimatedDuration,
-      estimated_fare: request.estimatedFare,
       surge_multiplier: surge.multiplier,
       status: "searching",
       payment_method: request.paymentMethod,
+      ride_card_id: request.cardId ?? null,
       notes: request.notes,
     }).select("id, estimated_fare").single();
 

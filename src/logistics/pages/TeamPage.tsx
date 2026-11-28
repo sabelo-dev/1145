@@ -85,7 +85,7 @@ const TeamPage: React.FC = () => {
 
   return (
     <div>
-      <PageHeader title="Team" description="Who can use 1145 Logistics, and what they can do. Platform admins are always owners." />
+      <PageHeader title="Team" description="Who can use 1145 Fulfilment, and what they can do. Platform admins are always owners." />
 
       <form onSubmit={add} className="rounded-xl border bg-card p-4 flex flex-col sm:flex-row gap-2 mb-4">
         <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com (existing 1145 account)" className="flex-1" />

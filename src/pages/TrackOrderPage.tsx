@@ -39,7 +39,7 @@ const TrackOrderPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const initialTracking = searchParams.get("tracking") || searchParams.get("shipment") || "";
   const [trackingNumber, setTrackingNumber] = useState(initialTracking);
-  // 1145 Logistics parcels (LX + 12–14 chars) are tracked via the logistics timeline.
+  // 1145 Fulfilment parcels (LX + 12–14 chars) are tracked via the logistics timeline.
   const isShipmentCode = (v: string) => /^LX[0-9A-Z]{12,14}$/i.test(v.trim());
   const [shipmentCode, setShipmentCode] = useState<string | null>(
     isShipmentCode(initialTracking) ? initialTracking.trim().toUpperCase() : null,

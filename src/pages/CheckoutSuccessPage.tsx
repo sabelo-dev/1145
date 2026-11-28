@@ -1,157 +1,77 @@
-
-import React, { useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useCart } from "@/contexts/CartContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { plausibleEvent } from "@/lib/plausible";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { CheckCircle, Package, Mail } from "lucide-react";
 
-/**
- * The order this return belongs to: the buyer's newest order, if placed in the
- * last few hours, with how many paid orders they had before it. The return URL
- * carries no order id (the order is created by the payment function).
- */
-async function latestOrder(userId: string): Promise<{ id: string; total: number; earlierPaid: number } | null> {
-  const { data, error } = await supabase
-    .from("orders")
-    .select("id, total, payment_status, created_at")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if (error || !data?.length) return null;
-  const [latest, ...earlier] = data;
-  if (Date.now() - new Date(latest.created_at).getTime() > 6 * 60 * 60 * 1000) return null;
-  return {
-    id: latest.id,
-    total: Number(latest.total) || 0,
-    earlierPaid: earlier.filter((o) => o.payment_status === "paid").length,
-  };
-}
-
-function alreadyTracked(key: string): boolean {
-  try {
-    if (localStorage.getItem(key)) return true;
-    localStorage.setItem(key, "1");
-  } catch {
-    // Storage blocked: may count twice on refresh, never zero times.
-  }
-  return false;
-}
-
-const CheckoutSuccessPage: React.FC = () => {
-  const navigate = useNavigate();
+export default function CheckoutSuccessPage() {
   const [searchParams] = useSearchParams();
-  const { clearCart } = useCart();
+  const orderId = searchParams.get("order_id");
   const { user, isLoading: authLoading } = useAuth();
+  const { clearCart } = useCart();
+  const order = useQuery({
+    queryKey: ["checkout-return", user?.id, orderId],
+    enabled: !!user && !!orderId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("orders").select("id,status,payment_status,total,created_at")
+        .eq("id", orderId!).eq("user_id", user!.id).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    refetchInterval: (query) => query.state.data?.status === "pending" ? 5_000 : false,
+  });
+  const paid = order.data?.payment_status === "paid";
+  const cancelled = order.data?.status === "cancelled";
 
   useEffect(() => {
-    // Clear cart on successful payment
+    if (!paid || !user || !order.data) return;
+    const confirmed = order.data;
     clearCart();
-  }, [clearCart]);
-
-  // Purchases are recorded by the server (payfast-itn / payfast-payment), which
-  // also counts buyers who never come back to this page. This marks the return,
-  // and tells Plausible whether it was the buyer's first order or a repeat one.
-  useEffect(() => {
-    if (authLoading) return;
-    let cancelled = false;
-    (async () => {
-      const order = user ? await latestOrder(user.id) : null;
-      if (cancelled) return;
-      const kind = !user ? "Order" : order?.earlierPaid === 0 ? "First Order" : order ? "Repeat Order" : null;
-      track("checkout_return", {
-        payment: searchParams.get("pf_payment_id") ?? undefined,
-        order_type: kind ?? undefined,
+    try {
+      const key = `1145:order-tracked:${confirmed.id}`;
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, "1");
+    } catch {
+      // Analytics must never prevent the order confirmation.
+    }
+    track("checkout_return", { order_id: confirmed.id });
+    void Promise.resolve(supabase.from("orders").select("id", { count: "exact", head: true })
+      .eq("user_id", user.id).eq("payment_status", "paid").lt("created_at", confirmed.created_at))
+      .then(({ count, error }) => {
+        if (error) return;
+        plausibleEvent(count === 0 ? "First Order" : "Repeat Order", {
+          props: { order_number: (count ?? 0) + 1, buyer: "account" },
+          revenue: { amount: Number(confirmed.total), currency: "ZAR" },
+        });
       });
-      // Once per order (a refresh of this page must not count it again).
-      const onceKey = `1145:order-tracked:${order?.id ?? searchParams.get("pf_payment_id") ?? ""}`;
-      if (!kind || alreadyTracked(onceKey)) return;
-      plausibleEvent(kind, {
-        props: { order_number: order ? order.earlierPaid + 1 : undefined, buyer: user ? "account" : "guest" },
-        revenue: order ? { amount: order.total, currency: "ZAR" } : undefined,
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [searchParams, user, authLoading]);
+  }, [paid, user, order.data, clearCart]);
 
-  const paymentId = searchParams.get("pf_payment_id");
-  const paymentStatus = searchParams.get("payment_status");
-
+  const pending = authLoading || (!!user && !!orderId && (order.isPending || order.data?.status === "pending"));
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Card className="text-center">
-          <CardContent className="p-8">
-            <CheckCircle className="h-16 w-16 text-green-500 mx-auto mb-6" />
-            
-            <h1 className="text-3xl font-bold text-gray-900 mb-4">
-              Order Successful!
-            </h1>
-            
-            <p className="text-lg text-gray-600 mb-8">
-              Thank you for your purchase. Your order has been confirmed and is being processed.
-            </p>
-
-            {paymentId && (
-              <div className="bg-gray-100 rounded-lg p-4 mb-8">
-                <p className="text-sm text-gray-600">
-                  Payment ID: <span className="font-mono font-medium">{paymentId}</span>
-                </p>
-                {paymentStatus && (
-                  <p className="text-sm text-gray-600 mt-1">
-                    Status: <span className="font-medium capitalize">{paymentStatus}</span>
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-              <div className="flex items-center space-x-3">
-                <Mail className="h-8 w-8 text-wwe-navy" />
-                <div className="text-left">
-                  <h3 className="font-medium text-gray-900">Order Confirmation</h3>
-                  <p className="text-sm text-gray-600">
-                    A confirmation email has been sent to you
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center space-x-3">
-                <Package className="h-8 w-8 text-wwe-navy" />
-                <div className="text-left">
-                  <h3 className="font-medium text-gray-900">Shipping Info</h3>
-                  <p className="text-sm text-gray-600">
-                    You'll receive tracking details soon
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button
-                onClick={() => navigate("/")}
-                className="bg-wwe-navy hover:bg-wwe-navy/90"
-              >
-                Continue Shopping
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => navigate("/account")}
-              >
-                View Orders
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    <main className="mx-auto max-w-xl px-4 py-12">
+      <Card>
+        <CardContent className="space-y-4 p-8 text-center" aria-live="polite">
+          <h1 className="text-2xl font-bold">
+            {paid ? "Order confirmed" : cancelled ? "Order cancelled" : pending ? "Confirming payment" : "Check your order status"}
+          </h1>
+          <p className="text-muted-foreground">
+            {paid ? "Your payment was confirmed. Follow the order from your account."
+              : cancelled ? "If you were charged, contact support with your order number."
+              : pending ? "We are waiting for confirmation from the payment provider. You can also check your orders."
+              : "Sign in to view the latest payment and order status in your account."}
+          </p>
+          {order.data && <p className="break-all text-xs text-muted-foreground">Order {order.data.id}</p>}
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button asChild><Link to="/account">View orders</Link></Button>
+            <Button asChild variant="outline"><Link to="/shop">Continue shopping</Link></Button>
+          </div>
+        </CardContent>
+      </Card>
+    </main>
   );
-};
-
-export default CheckoutSuccessPage;
+}

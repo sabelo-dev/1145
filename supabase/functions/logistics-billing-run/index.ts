@@ -1,4 +1,4 @@
-// 1145 Logistics: daily billing automation (called by pg_cron via
+// 1145 Fulfilment: daily billing automation (called by pg_cron via
 // public.logistics_trigger_billing_run with the X-Logistics-Cron secret).
 //
 //  1. Auto-issue + email last month's drafts (if enabled in settings)

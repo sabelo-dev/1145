@@ -6,7 +6,7 @@ import SEO from "@/components/SEO";
 import { useConsoleApp } from "@/hooks/useConsoleApp";
 
 /**
- * The order console as its own app ("1145 Orders"): at /merchant/console on
+ * The order console as its own app ("1145 POS"): at /merchant/console on
  * the web (installable), and as the whole of the Android orders app. It signs
  * people in itself so the installed app never leaves the console.
  */
@@ -19,7 +19,7 @@ const MerchantConsolePage = () => {
   }
   return (
     <>
-      <SEO title="1145 Orders" description="Order console for 1145 stores" />
+      <SEO title="1145 POS" description="Order console for 1145 stores" />
       {user ? <ConsoleShell app={app} /> : <ConsoleSignIn />}
     </>
   );

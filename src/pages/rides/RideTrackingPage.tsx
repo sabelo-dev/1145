@@ -1,3 +1,4 @@
+import TripPinVerification from "@/components/rides/TripPinVerification";
 import RideArrivalEstimate from "@/components/rides/RideArrivalEstimate";
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -46,6 +47,7 @@ const RideTrackingPage: React.FC = () => {
   const { toast } = useToast();
   const [ride, setRide] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [collectingPayment, setCollectingPayment] = useState(false);
   const [rating, setRating] = useState(0);
   const [showRating, setShowRating] = useState(false);
   const [driverLocation, setDriverLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -135,6 +137,22 @@ const RideTrackingPage: React.FC = () => {
     if (!rideId || !user) return;
     const success = await rideDispatchService.cancelRide(rideId, user.id);
     toast({ title: success ? "Ride cancelled" : "Failed to cancel ride", variant: success ? "default" : "destructive" });
+  };
+
+  const collectPayment = async () => {
+    if (!rideId) return;
+    setCollectingPayment(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("ride-payment", { body: { rideId, action: "collect" } });
+      if (error) throw error;
+      const { data: updated } = await supabase.from("rides").select("*").eq("id", rideId).single();
+      if (updated) setRide(updated);
+      toast({ title: data?.payment_status === "completed" ? "Payment confirmed" : "Payment is still outstanding" });
+    } catch {
+      toast({ variant: "destructive", title: "Could not check payment. Try again shortly." });
+    } finally {
+      setCollectingPayment(false);
+    }
   };
 
   const handleRate = async () => {
@@ -378,6 +396,28 @@ const RideTrackingPage: React.FC = () => {
         )}
 
         <RideArrivalEstimate rideId={ride.id} status={ride.status} />
+        {user?.id === ride.passenger_id && ["accepted", "arriving", "arrived"].includes(ride.status) && (
+          <TripPinVerification key={ride.id} rideId={ride.id} role="passenger" />
+        )}
+        {user?.id === ride.passenger_id && ride.status === "completed" && ride.ride_payment_managed && (
+          <Card>
+            <CardContent className="pt-6 space-y-2">
+              <p className="font-semibold">{ride.payment_status === "completed" ? "Payment confirmed"
+                : ride.payment_status === "refunded" ? "Payment refunded" : "Payment outstanding"}</p>
+              {ride.payment_method === "wallet" && ["pending", "failed"].includes(ride.payment_status) && <>
+                <p className="text-sm text-muted-foreground">Check your 1145 Wallet balance, then retry payment.</p>
+                <Button variant="outline" onClick={collectPayment} disabled={collectingPayment}>Retry wallet payment</Button>
+              </>}
+              {ride.payment_method === "card" && ride.payment_status === "pending" && <>
+                <p className="text-sm text-muted-foreground">Your saved-card payment is awaiting confirmation.</p>
+                <Button variant="outline" onClick={collectPayment} disabled={collectingPayment}>Check card payment</Button>
+              </>}
+              {ride.payment_method === "card" && ride.payment_status === "failed" && (
+                <p className="text-sm text-muted-foreground">The saved card could not be charged. Contact support for help settling the fare.</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
         {/* Trip Details */}
         <Card>
           <CardContent className="p-4 space-y-3">

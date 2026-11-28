@@ -130,3 +130,6 @@ verify_jwt = true
 
 [functions.logistics-billing-run]
 verify_jwt = false
+
+[functions.ride-payment]
+verify_jwt = false # The handler verifies the session with Supabase Auth.

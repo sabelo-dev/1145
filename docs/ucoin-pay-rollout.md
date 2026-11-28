@@ -48,3 +48,26 @@ Use funded test accounts and PayFast sandbox, never a real card charge.
 
 Database integration and live camera checks require a staging environment and
 have not been run locally.
+
+## Marketplace stock holds and payment exceptions
+
+The marketplace checkout reserves catalogue stock before opening PayFast. The
+POS till and online checkout deduct from the same product or variation row.
+Holds expire after 20 minutes. Apply the stock and payment migrations before
+rolling out both PayFast functions and the checkout screens together. Verify the
+expiry job is present when pg_cron is installed. A new checkout also sweeps
+expired holds so abandoned stock can be offered again.
+
+Use the admin **Refunds & Returns** screen for two payment exceptions:
+
+- A late, duplicate, or unmatched marketplace payment appears in the refund
+  queue. Refund that payment in PayFast using its payment reference and record
+  the refund reference in 1145. The original order state is preserved.
+- A ride card charge with an uncertain result or an attempt left processing
+  for five minutes appears in the ride queue. Check PayFast using the ride ID
+  before recording the result and evidence. Recording a result does not charge
+  the card again.
+
+Verify in staging with separate POS and online sessions for one remaining
+unit, an abandoned checkout, a payment arriving after cancellation, and a
+processor timeout. Keep the new token ledger gated during this change.

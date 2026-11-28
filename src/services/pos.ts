@@ -1,4 +1,4 @@
-// 1145 POS: the till in the 1145 Orders app. Every call is checked again by
+// 1145 POS: the till in the 1145 POS app. Every call is checked again by
 // the database (20261120090000_merchant_pos.sql): prices, discount limits,
 // VAT, tenders and stock are decided there, not here.
 import type { SupabaseClient } from "@supabase/supabase-js";

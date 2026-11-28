@@ -1,3 +1,4 @@
+import PaymentExceptions from "./PaymentExceptions";
 import { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
@@ -135,6 +136,7 @@ export default function AdminRefunds() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <PaymentExceptions />
         <Tabs value={status} onValueChange={setStatus}>
           <TabsList className="flex-wrap h-auto">
             {["requested", "approved", "rejected", "completed", "withdrawn"].map((s) => (

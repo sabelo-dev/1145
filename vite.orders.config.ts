@@ -1,4 +1,4 @@
-// Build of the standalone "1145 Orders" app (the order console only), for the
+// Build of the standalone "1145 POS" app (the order console only), for the
 // Android app in android-orders/. `npm run build:orders` writes dist-orders/,
 // which `npm run orders:sync` copies into the Android project.
 import { defineConfig, type Plugin } from 'vite'

@@ -55,7 +55,7 @@ interface ConsoleShellProps {
 }
 
 /**
- * The "1145 Orders" app: a left menu with every tab the signed-in owner or
+ * The "1145 POS" app: a left menu with every tab the signed-in owner or
  * staff member has access to in the chosen store, and the tab's content
  * beside it. On narrow screens the menu becomes a row of tabs at the top.
  *
@@ -92,7 +92,7 @@ const ConsoleShell: React.FC<ConsoleShellProps> = ({ app }) => {
             <p>
               {stores.length === 0
                 ? "This account is not linked to a store. Ask the store owner to add you under Team."
-                : "Nothing in 1145 Orders is switched on for this store yet, or your role doesn't include it."}
+                : "Nothing in 1145 POS is switched on for this store yet, or your role doesn't include it."}
             </p>
             {stores.length > 1 && current && (
               <div className="flex justify-center"><StoreSwitcher stores={stores} current={current} onChange={setStoreId} /></div>
@@ -134,7 +134,7 @@ const ConsoleShell: React.FC<ConsoleShellProps> = ({ app }) => {
       {/* Left menu (tablets in landscape and larger) */}
       <aside className="hidden w-64 shrink-0 flex-col border-r bg-muted/30 md:flex md:sticky md:top-0 md:h-screen">
         <div className="space-y-3 border-b p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary">1145 Orders</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">1145 POS</p>
           <div>
             <p className="truncate text-lg font-semibold">{current.store_name}</p>
             <p className="text-sm text-muted-foreground">{ROLE_LABELS[current.role]}</p>

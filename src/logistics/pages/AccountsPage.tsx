@@ -80,7 +80,7 @@ export async function printInvoice(inv: Invoice, account: Account | undefined) {
 <style>body{font-family:system-ui,sans-serif;color:#111;margin:40px}h1{margin:0 0 4px;font-size:22px}table{width:100%;border-collapse:collapse;margin-top:24px;font-size:13px}
 td,th{padding:6px 8px;border-bottom:1px solid #e5e5e5;text-align:left}.r{text-align:right}.muted{color:#666;font-size:13px}.tot td{border:none;font-weight:600}
 .grid{display:flex;justify-content:space-between;gap:24px;margin-top:20px;font-size:14px}</style></head><body>
-<h1>Tax invoice ${esc(inv.number)}</h1><div class="muted">1145 Logistics · LSI</div>
+<h1>Tax invoice ${esc(inv.number)}</h1><div class="muted">1145 Fulfilment · LSI</div>
 <div class="grid"><div><strong>Bill to</strong><br>${esc(account?.name)}<br>${esc(account?.billing_address).replace(/\n/g, "<br>")}
 ${account?.vat_no ? `<br>VAT no. ${esc(account.vat_no)}` : ""}${account?.registration_no ? `<br>Reg. ${esc(account.registration_no)}` : ""}</div>
 <div class="r">Period ${esc(format(new Date(inv.period_start), "d MMM yyyy"))} to ${esc(format(new Date(inv.period_end), "d MMM yyyy"))}<br>

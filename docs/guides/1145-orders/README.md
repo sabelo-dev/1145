@@ -1,4 +1,4 @@
-# 1145 Orders
+# 1145 POS
 
 The store app: receive online orders, sell at the till, take 1145 Pay, control stock and manage staff.
 

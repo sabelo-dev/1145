@@ -2,12 +2,12 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
-// Shared invoice / reminder / statement emails for 1145 Logistics billing.
+// Shared invoice / reminder / statement emails for 1145 Fulfilment billing.
 // Used by logistics-invoice-email (manual) and logistics-billing-run (daily cron).
 // deno-lint-ignore-file no-explicit-any
 
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY") || "";
-const FROM = Deno.env.get("LOGISTICS_BILLING_FROM") || Deno.env.get("LOGISTICS_EMAIL_FROM") || "1145 Logistics Billing <billing@1145.io>";
+const FROM = Deno.env.get("LOGISTICS_BILLING_FROM") || Deno.env.get("LOGISTICS_EMAIL_FROM") || "1145 Fulfilment Billing <billing@1145.io>";
 const PORTAL_URL = (Deno.env.get("LOGISTICS_PORTAL_URL") || "https://logistics.1145.io/portal").replace(/\/+$/, "");
 
 export const billingEmailConfigured = () => !!RESEND_KEY;
@@ -33,7 +33,7 @@ export function invoiceEmail(inv: Row, acct: Row, lines: Array<{ description: st
   const subject =
     kind === "reminder"
       ? `${overdue ? "Overdue" : "Reminder"}: invoice ${inv.number} (${rands(inv.total)})`
-      : `Invoice ${inv.number} from 1145 Logistics (${rands(inv.total)})`;
+      : `Invoice ${inv.number} from 1145 Fulfilment (${rands(inv.total)})`;
   const intro =
     kind === "reminder"
       ? overdue
@@ -51,7 +51,7 @@ export function invoiceEmail(inv: Row, acct: Row, lines: Array<{ description: st
 <tr><td style="text-align:right">VAT 15%</td><td style="text-align:right">${rands(inv.vat)}</td></tr>
 <tr><td style="padding-top:6px;text-align:right;font-weight:600">Total</td><td style="padding-top:6px;text-align:right;font-weight:600">${rands(inv.total)}</td></tr></table>
 ${acct.vat_no ? `<p style="margin:16px 0 0;color:#777;font-size:12px">Customer VAT no. ${esc(acct.vat_no)}</p>` : ""}`;
-  return { subject, html: shell(`1145 Logistics · Tax invoice ${inv.number}`, body, { href: `${PORTAL_URL}/invoices`, label: "View in your business portal" }) };
+  return { subject, html: shell(`1145 Fulfilment · Tax invoice ${inv.number}`, body, { href: `${PORTAL_URL}/invoices`, label: "View in your business portal" }) };
 }
 
 export function statementEmail(acct: Row, invoices: Row[], asOf: Date) {
@@ -76,7 +76,7 @@ ${
 }`;
   return {
     subject: `Statement for ${acct.name}: ${rands(total)} outstanding`,
-    html: shell("1145 Logistics · Account statement", body, { href: `${PORTAL_URL}/invoices`, label: "View invoices" }),
+    html: shell("1145 Fulfilment · Account statement", body, { href: `${PORTAL_URL}/invoices`, label: "View invoices" }),
   };
 }
 
@@ -103,7 +103,7 @@ export function digestEmail(acct: Row, items: Array<{ tracking_number: string; r
 <table width="100%" style="border-collapse:collapse;font-size:13px"><tr><th align="left">Tracking</th><th align="left">Ref</th><th align="left">Recipient</th><th align="left">What happened</th></tr>${rows}</table>`;
   return {
     subject: `${items.length} parcel${items.length === 1 ? "" : "s"} need attention · ${acct.name}`,
-    html: shell("1145 Logistics · Daily delivery exceptions", body, { href: `${PORTAL_URL}/shipments`, label: "Open your shipments" }),
+    html: shell("1145 Fulfilment · Daily delivery exceptions", body, { href: `${PORTAL_URL}/shipments`, label: "Open your shipments" }),
   };
 }
 

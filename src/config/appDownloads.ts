@@ -36,15 +36,15 @@ export const DOWNLOADABLE_APPS: DownloadableApp[] = [
   },
   {
     key: "orders",
-    name: "1145 Orders",
+    name: "1145 POS",
     description: "For shops: a till with card, cash and 1145 Pay, barcode scanning and receipts, plus the order console.",
     apkUrl: `${APK_BASE}/1145-orders.apk`,
     testFlightUrl: null,
   },
   {
     key: "logistics",
-    name: "1145 Logistics",
-    description: "For logistics teams and business shippers: dispatch, scan parcels, track shipments and book deliveries.",
+    name: "1145 Fulfilment",
+    description: "For warehouse teams, dispatchers and business shippers: configure locations, book deliveries and track shipments.",
     apkUrl: `${APK_BASE}/1145-logistics.apk`,
     testFlightUrl: null,
   },

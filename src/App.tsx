@@ -345,7 +345,7 @@ function AppRouter() {
           </ProtectedRoute>
         } />
         <Route path="track-order" element={<TrackOrderPage />} />
-        {/* Parcel links in 1145 Logistics SMS/emails: /track/LX… */}
+        {/* Parcel links in 1145 Fulfilment SMS/emails: /track/LX… */}
         <Route path="track/:code" element={<TrackCodeRedirect />} />
         
         <Route path="auth/confirm" element={<AuthConfirmPage />} />
@@ -385,7 +385,7 @@ function AppRouter() {
             <MerchantOnboardingPage />
           </ProtectedRoute>
         } />
-        {/* The "1145 Orders" app: signs people in itself and checks store access in the database. */}
+        {/* The "1145 POS" app: signs people in itself and checks store access in the database. */}
         <Route path="merchant/console" element={<MerchantConsolePage />} />
         <Route path="merchant/dashboard" element={
           <ProtectedRoute requireAuth requireMerchant>

@@ -1,4 +1,4 @@
-// 1145 Logistics: email an issued invoice (or a payment reminder) to the
+// 1145 Fulfilment: email an issued invoice (or a payment reminder) to the
 // account's billing contact. Owners only (logistics_role = 'owner').
 //
 // POST { invoiceId, kind: "invoice" | "reminder" }

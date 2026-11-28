@@ -41,7 +41,7 @@ const LoginPage: React.FC = () => {
       <div className="hidden lg:flex flex-col justify-between bg-primary text-primary-foreground p-10">
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-md bg-primary-foreground text-primary grid place-items-center text-xs font-bold">LX</div>
-          <span className="font-semibold">1145 Logistics</span>
+          <span className="font-semibold">1145 Fulfilment</span>
         </div>
         <div className="max-w-md">
           <h2 className="text-3xl font-semibold leading-tight">Every parcel, route and driver in one place.</h2>
@@ -49,7 +49,7 @@ const LoginPage: React.FC = () => {
             Plan multi-stop routes, dispatch to the nearest driver, run hubs and keep every delivery on its promise.
           </p>
         </div>
-        <p className="text-xs text-primary-foreground/60">© LSI · 1145 Logistics</p>
+        <p className="text-xs text-primary-foreground/60">© LSI · 1145 Fulfilment</p>
       </div>
 
       <div className="flex items-center justify-center p-6">

@@ -1,6 +1,6 @@
-# 1145 Logistics
+# 1145 Fulfilment
 
-The operations app: book shipments, plan and dispatch routes, scan parcels, control cash and bill business customers.
+The operations app: book shipments, plan and dispatch routes, scan parcels, configure warehouse locations, control cash and bill business customers.
 
 | Surface | Path | Who |
 | --- | --- | --- |
@@ -71,6 +71,14 @@ A delivery can never be moved ahead of its pickup.
 ![Dispatch workflow](images/workflow-dispatch.png)
 
 **Dispatch** lists store orders, and express and same-day parcels, that have no driver, plus failed jobs. 1145 offers them to nearby drivers by itself. You can also use **Auto-assign** within a distance, or choose a driver.
+
+## Warehouse locations
+
+Owners can register a warehouse under **Hubs** and open **Warehouses** to add
+a receiving area, storage bin, staging area, quarantine area or dispatch bay.
+Use a distinct location code within the warehouse. Set an optional unit capacity.
+Each location shows a barcode. Hub operators can see locations at their assigned
+warehouse. Owners can activate or deactivate locations.
 
 ## Hub scanning and collection points
 

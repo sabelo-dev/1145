@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 /// <reference types="google.maps" />
 import { ridePricing, type RideQuote } from "@/services/ridePricingService";
 import React, { useState, useCallback, useEffect } from "react";
@@ -123,6 +124,18 @@ const RideRequestPage: React.FC = () => {
   const [isLocating, setIsLocating] = useState(false);
   const [step, setStep] = useState<"location" | "vehicle" | "confirm">("location");
   const [paymentMethod, setPaymentMethod] = useState<"wallet" | "card" | "cash">("wallet");
+  const [cardId, setCardId] = useState("");
+  const cards = useQuery({
+    queryKey: ["ride-saved-cards", user?.id],
+    enabled: step === "confirm" && paymentMethod === "card" && !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("payment_instruments").select("id,brand,last4,is_default")
+        .eq("user_id", user!.id).eq("provider", "payfast").eq("status", "active").order("is_default", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const selectedCardId = cards.data?.find((card) => card.id === cardId)?.id ?? cards.data?.[0]?.id;
   const [surgeMultiplier, setSurgeMultiplier] = useState(1.0);
   // Fares from the database, by vehicle type. Empty until they load, or if pricing is unavailable.
   const [quotes, setQuotes] = useState<Record<string, RideQuote>>({});
@@ -338,6 +351,7 @@ const RideRequestPage: React.FC = () => {
   const handleRequestRide = async () => {
     if (!user) { toast({ variant: "destructive", title: "Please log in to request a ride" }); navigate("/login"); return; }
     if (!selectedType || !estimatedFare || !pickupCoords || !dropoffCoords || !estimatedDistance || !estimatedDuration) return;
+    if (paymentMethod === "card" && !selectedCardId) return;
     setIsRequesting(true);
     try {
       const result = await rideDispatchService.requestRide({
@@ -349,9 +363,11 @@ const RideRequestPage: React.FC = () => {
         estimatedDuration,
         estimatedFare,
         paymentMethod,
+        cardId: paymentMethod === "card" ? selectedCardId : undefined,
       });
 
-      if (result.success && result.rideId) {
+      if (!result.rideId) throw new Error(result.error || "Could not create the ride");
+      if (result.success) {
         toast({
           title: result.surgeApplied ? "⚡ Ride Requested (Surge Active)" : "🚗 Ride Requested!",
           description: `${result.driversNotified} driver${result.driversNotified > 1 ? "s" : ""} notified. ETA: ~${result.estimatedWaitMins || "3-5"} min`,
@@ -576,6 +592,23 @@ const RideRequestPage: React.FC = () => {
             </div>
           )}
 
+          {step === "confirm" && paymentMethod === "card" && (
+            <div className="rounded-xl border p-3 space-y-2">
+              {cards.isPending && user ? <p className="text-sm">Loading saved cards...</p>
+                : cards.isError ? <p className="text-sm text-destructive">Could not load saved cards.</p>
+                : selectedCardId ? <>
+                  <label htmlFor="ride-card" className="block text-sm font-medium">Saved card</label>
+                  <select id="ride-card" value={selectedCardId} onChange={(event) => setCardId(event.target.value)}
+                    className="w-full rounded-md border bg-background p-2">
+                    {cards.data?.map((card) => <option key={card.id} value={card.id}>
+                      {card.brand || "Card"} ending in {card.last4 || "unavailable"}
+                    </option>)}
+                  </select>
+                  <p className="text-xs text-muted-foreground">Your selected card will be charged the quoted fare when the trip ends.</p>
+                </> : <p className="text-sm">Add a saved card in <a className="underline" href="/fintech">1145 Wallet</a> or choose another payment method.</p>}
+            </div>
+          )}
+
           {/* Confirmation Panel */}
           {step === "confirm" && estimatedFare && selectedVehicle && (
             <div className="space-y-4 animate-fade-in">
@@ -658,7 +691,7 @@ const RideRequestPage: React.FC = () => {
                 className={`w-full h-13 rounded-2xl text-sm font-bold shadow-lg transition-all duration-300 flex items-center justify-center gap-2.5
                   ${isRequesting ? "bg-muted text-muted-foreground cursor-not-allowed" : "bg-emerald-600 text-white shadow-emerald-600/30 hover:shadow-emerald-600/50 hover:scale-[1.02] active:scale-[0.98]"}`}
                 onClick={handleRequestRide}
-                disabled={isRequesting}
+                disabled={isRequesting || (paymentMethod === "card" && !selectedCardId)}
               >
                 {isRequesting ? (<><Loader2 className="h-5 w-5 animate-spin" />Dispatching...</>) : (<><Shield className="h-5 w-5" />Confirm & Request Ride</>)}
               </button>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs a Capacitor command for the "1145 Logistics" app instead of the main app.
+// Runs a Capacitor command for the "1145 Fulfilment" app instead of the main app.
 //   node scripts/cap-logistics.mjs sync android
 //   node scripts/cap-logistics.mjs open android
 // capacitor.config.ts switches to the logistics app when CAP_APP=logistics; setting it

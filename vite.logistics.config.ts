@@ -4,7 +4,7 @@ import path from 'path'
 import { brandLoader } from './vite-plugins/brandLoader'
 
 /**
- * Standalone build of 1145 Logistics (operations console).
+ * Standalone build of 1145 Fulfilment (operations console).
  * Shares src/ (UI kit, Supabase client, maps) with the main app but ships as
  * its own SPA so it can be deployed to its own domain, e.g. logistics.1145.io.
  *

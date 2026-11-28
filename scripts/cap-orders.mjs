@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs a Capacitor command for the "1145 Orders" app instead of the main app.
+// Runs a Capacitor command for the "1145 POS" app instead of the main app.
 //   node scripts/cap-orders.mjs sync android
 //   node scripts/cap-orders.mjs open android
 // capacitor.config.ts switches to the orders app when CAP_APP=orders; setting it

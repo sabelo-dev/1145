@@ -51,7 +51,7 @@ export default function DownloadsPage() {
     <>
       <SEO
         title="Download the 1145 apps"
-        description="Download 1145, 1145 Driver, 1145 Orders, 1145 Logistics and 1145 Merchant for Android, or join the iPhone beta on TestFlight."
+        description="Download 1145, 1145 Driver, 1145 POS, 1145 Fulfilment and 1145 Merchant for Android, or join the iPhone beta on TestFlight."
       />
       <div className="container mx-auto max-w-4xl space-y-6 px-4 py-8">
         <header className="space-y-2">

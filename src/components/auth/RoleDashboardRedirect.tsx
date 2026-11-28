@@ -16,7 +16,7 @@ const Loading = () => (
  * Renders the consumer dashboard only for consumer accounts. Any other role is
  * sent to its own dashboard, by the same rules as the login page: admins,
  * influencers, drivers, merchants, restaurateurs, and store staff (managers,
- * operators and cashiers in someone else's store) to the 1145 Orders console.
+ * operators and cashiers in someone else's store) to the 1145 POS console.
  */
 const RoleDashboardRedirect: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading, isAdmin, isMerchant, isDriver, isInfluencer, isRestaurateur } = useAuth();

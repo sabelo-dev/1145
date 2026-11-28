@@ -6078,6 +6078,22 @@ export type Database = {
           },
         ]
       }
+      marketplace_payfast_receipts: {
+        Row: {
+          provider_reference: string
+          order_id: string
+          amount: number
+          outcome: string
+          reason: string | null
+          refund_reference: string | null
+          refunded_at: string | null
+          refunded_by: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       orders: {
         Row: {
           courier_company: string | null
@@ -10455,6 +10471,26 @@ export type Database = {
       customer_withdraw_refund_request: {
         Args: { p_request_id: string }
         Returns: Json
+      }
+      record_marketplace_payment_refund: {
+        Args: { p_provider_reference: string; p_refund_reference: string }
+        Returns: undefined
+      }
+      list_ride_card_payment_exceptions: {
+        Args: Record<PropertyKey, never>
+        Returns: { ride_id: string; amount: number; state: string; created_at: string }[]
+      }
+      reconcile_ride_card_payment: {
+        Args: { p_ride_id: string; p_paid: boolean; p_provider_reference: string | null; p_note: string }
+        Returns: undefined
+      }
+      ride_pin_state: {
+        Args: { p_ride_id: string; p_refresh?: boolean }
+        Returns: Json
+      }
+      start_verified_ride: {
+        Args: { p_ride_id: string }
+        Returns: undefined
       }
       debit_wallet: {
         Args: {

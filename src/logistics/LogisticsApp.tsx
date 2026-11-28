@@ -14,6 +14,7 @@ const ShipmentsPage = lazy(() => import("./pages/ShipmentsPage"));
 const DispatchPage = lazy(() => import("./pages/DispatchPage"));
 const RoutesPage = lazy(() => import("./pages/RoutesPage"));
 const RouteDetailPage = lazy(() => import("./pages/RouteDetailPage"));
+const WarehousesPage = lazy(() => import("./pages/WarehousesPage"));
 const HubsPage = lazy(() => import("./pages/HubsPage"));
 const FleetPage = lazy(() => import("./pages/FleetPage"));
 const DriversPage = lazy(() => import("./pages/DriversPage"));
@@ -70,6 +71,7 @@ export default function LogisticsApp() {
                   <Route path="/routes" element={<RoutesPage />} />
                   <Route path="/routes/:routeId" element={<RouteDetailPage />} />
                   <Route path="/scan" element={<ScanPage />} />
+                  <Route path="/warehouses" element={<WarehousesPage />} />
                   <Route path="/hubs" element={<HubsPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
                   <Route path="/fleet" element={<FleetPage />} />

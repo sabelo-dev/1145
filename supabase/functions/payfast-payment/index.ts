@@ -22,6 +22,7 @@ interface CartItemInput {
 
 interface PayFastPaymentData {
   itemName?: string;
+  checkoutRequestId?: string;
   returnUrl?: string;
   cancelUrl?: string;
   customerEmail?: string;
@@ -139,23 +140,19 @@ async function priceCart(
       return { error: "An item in your cart is no longer available." };
     }
     const variation = item.variationId ? variations.get(item.variationId) : undefined;
-    const variationPrice = variation && variation.product_id === product.id ? variation.price : null;
+    if (item.variationId && variation?.product_id !== product.id) return { error: "An option in your cart is no longer available." };
+    const variationPrice = variation?.price ?? null;
     const unitPrice = listedUnitPrice(product.price, variationPrice, flashDeals.get(product.id));
 
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
       return { error: "An item in your cart has no valid price." };
     }
 
-    // Stock: the chosen option's stock, or (no option chosen) the product's own
-    // stock plus all its options — the same rule the storefront uses for "In stock".
+    // The till and checkout reserve the exact stock bucket sold.
     const downloadable = product.product_type === "downloadable";
-    const selectedVariation = variation && variation.product_id === product.id ? variation : undefined;
+    const selectedVariation = variation;
     const bucket = selectedVariation ? `v:${selectedVariation.id}` : `p:${product.id}`;
-    const available = selectedVariation
-      ? Number(selectedVariation.quantity ?? 0)
-      : Number(product.quantity ?? 0) + [...variations.values()]
-          .filter((v: any) => v.product_id === product.id)
-          .reduce((sum: number, v: any) => sum + Number(v.quantity ?? 0), 0);
+    const available = Number((selectedVariation ? selectedVariation.quantity : product.quantity) ?? 0);
     const wanted = (demand.get(bucket) ?? 0) + Number(item.quantity);
     demand.set(bucket, wanted);
 
@@ -302,6 +299,7 @@ serve(async (req) => {
 
     // Each purpose computes its own amount server-side and gets its own
     // m_payment_id prefix so payfast-itn can verify what was paid.
+    let marketplaceOrderId: string | undefined;
     let amountDue: number;
     let mPaymentId: string;
     // Paid UCoin tiers bill monthly via PayFast recurring billing.
@@ -439,175 +437,139 @@ serve(async (req) => {
       itemName = `1145 ${(tier as any).display_name} tier (monthly)`;
       isTierSubscription = true;
     } else {
-      // Regular cart checkout.
-      const priced = await priceCart(supabaseAdmin, paymentData.cartItems ?? []);
-      if ("error" in priced) return json({ success: false, error: priced.error }, 400);
-
-      const subtotal = priced.lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
-      const baseShipping = await calculateShipping(supabaseAdmin, subtotal, priced.lines.every((l) => l.downloadable));
-
-      // Errors come back as 200 so the checkout page can show the reason.
-      let promo: AppliedPromo | null = null;
-      if (paymentData.promoCode && String(paymentData.promoCode).trim()) {
-        const result = await applyPromoCode(supabaseAdmin, String(paymentData.promoCode), priced.lines);
-        if ("error" in result) return json({ success: false, error: result.error });
-        promo = result;
-      }
-
-      // The promo comes off the subtotal before VAT; shipping bands use the full subtotal.
-      const discountedSubtotal = Math.max(subtotal - (promo?.discount ?? 0), 0);
-      const shipping = promo?.freeShipping ? 0 : baseShipping;
-      const tax = discountedSubtotal * VAT_RATE;
-      const total = round2(discountedSubtotal + shipping + tax);
-      const promoSavings = promo ? round2(round2(subtotal + baseShipping + subtotal * VAT_RATE) - total) : 0;
-
-      if (paymentData.quoteOnly) {
-        return json({
-          success: true,
-          quote: {
-            total,
-            promo: promo
-              ? { code: promo.code, discount: promo.discount, freeShipping: promo.freeShipping, savings: promoSavings }
-              : null,
-          },
-        });
-      }
-
-      const promoFields = {
-        promo_code: promo?.code ?? null,
-        promo_discount: promoSavings,
-        promotion_ids: promo?.promotionIds ?? [],
-      };
+      // A retry can resume a hold even though the held units are no longer
+      // part of the cart's available stock.
+      const requestId = paymentData.quoteOnly ? undefined : paymentData.checkoutRequestId;
+      const requestedUcoin = Math.max(0, Math.floor(Number(paymentData.ucoinToApply || 0)));
       const shippingAddress = paymentData.shippingAddress || {};
-
-      // Reuse the user's latest pending order instead of creating duplicates.
+      const intent = { cart: paymentData.cartItems ?? [], shipping: shippingAddress,
+        promo: paymentData.promoCode ?? null, ucoin: requestedUcoin, method: paymentData.paymentMethod ?? null };
+      if (requestId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)) {
+        return json({ success: false, error: "Invalid checkout request" });
+      }
       let orderId: string;
-      const { data: existingOrder } = await supabaseAdmin
-        .from("orders")
-        .select("id, ucoin_spent, ucoin_value_zar")
-        .eq("user_id", user.id)
-        .eq("payment_status", "pending")
-        .eq("status", "pending")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (existingOrder) {
-        orderId = existingOrder.id;
-        const { error: reuseError } = await supabaseAdmin.from("orders").update({
-          total,
-          ...promoFields,
-          shipping_address: shippingAddress,
-          updated_at: new Date().toISOString(),
-        }).eq("id", orderId);
-        if (reuseError) {
-          // Never carry on with a stale total: the customer would be charged a different amount.
-          console.error("Failed to update pending order:", reuseError);
-          return json({ success: false, error: "Failed to update your order" }, 500);
+      let total: number;
+      let metadata: Record<string, unknown> = {
+        growth_session: typeof paymentData.growthSessionId === "string" ? paymentData.growthSessionId.slice(0, 64) : null,
+      };
+      const resume = requestId ? await supabaseAdmin.rpc("resume_marketplace_checkout", {
+        p_user: user.id, p_request_id: requestId, p_intent: intent,
+      }) : null;
+      if (resume?.error) {
+        if (resume.error.code === "LX001") return json({ success: false, error: resume.error.message });
+        return json({ success: false, error: "Could not resume checkout" }, 500);
+      }
+      if (resume?.data) {
+        orderId = resume.data.order_id;
+        total = Number(resume.data.total);
+        if (resume.data.payment_status === "paid") {
+          return json({ success: true, alreadyPaid: true, orderId });
         }
-        await supabaseAdmin.from("order_items").delete().eq("order_id", orderId);
-        console.log(`Reusing existing pending order: ${orderId}`);
+        if (resume.data.status !== "pending") {
+          return json({ success: false, error: "Checkout expired. Review your cart and try again." });
+        }
       } else {
-        const { data: newOrder, error: orderError } = await supabaseAdmin.from("orders").insert({
-          user_id: user.id,
-          total,
-          ...promoFields,
-          status: "pending",
-          payment_method: "payfast",
-          payment_status: "pending",
-          shipping_address: shippingAddress,
-        }).select("id").single();
-
-        if (orderError || !newOrder) {
-          console.error("Failed to create order:", orderError);
+        if (!paymentData.quoteOnly) {
+          const { error } = await supabaseAdmin.rpc("expire_marketplace_stock_holds");
+          if (error) console.error("Could not expire stock holds:", error.code);
+        }
+        const priced = await priceCart(supabaseAdmin, paymentData.cartItems ?? []);
+        if ("error" in priced) return json({ success: false, error: priced.error }, 400);
+        const subtotal = priced.lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+        const baseShipping = await calculateShipping(supabaseAdmin, subtotal, priced.lines.every((l) => l.downloadable));
+        // Errors come back as 200 so the checkout page can show the reason.
+        let promo: AppliedPromo | null = null;
+        if (paymentData.promoCode && String(paymentData.promoCode).trim()) {
+          const result = await applyPromoCode(supabaseAdmin, String(paymentData.promoCode), priced.lines);
+          if ("error" in result) return json({ success: false, error: result.error });
+          promo = result;
+        }
+        // The promo comes off the subtotal before VAT; shipping bands use the full subtotal.
+        const discountedSubtotal = Math.max(subtotal - (promo?.discount ?? 0), 0);
+        const shipping = promo?.freeShipping ? 0 : baseShipping;
+        const tax = discountedSubtotal * VAT_RATE;
+        total = round2(discountedSubtotal + shipping + tax);
+        const promoSavings = promo ? round2(round2(subtotal + baseShipping + subtotal * VAT_RATE) - total) : 0;
+        if (paymentData.quoteOnly) {
+          return json({
+            success: true,
+            quote: {
+              total,
+              promo: promo
+                ? { code: promo.code, discount: promo.discount, freeShipping: promo.freeShipping, savings: promoSavings }
+                : null,
+            },
+          });
+        }
+        const promoFields = {
+          promo_code: promo?.code ?? null,
+          promo_discount: promoSavings,
+          promotion_ids: promo?.promotionIds ?? [],
+        };
+        const { data: createdId, error: orderError } = await supabaseAdmin.rpc("start_marketplace_checkout", {
+          p_user: user.id,
+          p_total: total,
+          p_shipping: shippingAddress,
+          p_promo_code: promoFields.promo_code,
+          p_promo_discount: promoFields.promo_discount,
+          p_promotion_ids: promoFields.promotion_ids,
+          p_request_id: requestId ?? null,
+          p_intent: intent,
+          p_lines: priced.lines.map((line) => ({
+            product_id: line.productId,
+            variation_id: line.variationId,
+            store_id: line.storeId,
+            quantity: line.quantity,
+            price: line.unitPrice,
+            is_preorder: line.preorder,
+          })),
+        });
+        if (orderError || !createdId) {
+          if (orderError?.code === "LX001") return json({ success: false, error: orderError.message });
+          console.error("Marketplace checkout could not reserve stock:", orderError);
           return json({ success: false, error: "Failed to create order" }, 500);
         }
-        orderId = newOrder.id;
+        orderId = createdId;
+        metadata = { ...metadata, subtotal, shipping, tax, promo_code: promo?.code ?? null, promo_savings: promoSavings };
       }
 
-      const { error: itemsError } = await supabaseAdmin.from("order_items").insert(
-        priced.lines.map((line) => ({
-          order_id: orderId,
-          product_id: line.productId,
-          variation_id: line.variationId,
-          is_preorder: line.preorder,
-          quantity: line.quantity,
-          price: line.unitPrice,
-          store_id: line.storeId,
-          status: "pending",
-          merchant_status: "pending",
-        })),
-      );
-      if (itemsError) {
-        console.error("Failed to insert order items:", itemsError);
-        return json({ success: false, error: "Failed to save your order" }, 500);
-      }
-
-      // Apply UCoin exactly once per order, then charge only the remaining Rand amount.
-      let ucoinDiscount = Number(existingOrder?.ucoin_value_zar || 0);
-      const requestedUcoin = Math.max(0, Math.floor(Number(paymentData.ucoinToApply || 0)));
-      const alreadyRedeemed = Number(existingOrder?.ucoin_spent || 0);
-
-      if (requestedUcoin > 0 && alreadyRedeemed <= 0) {
-        const { data: redeemResult, error: redeemError } = await supabaseClient.rpc(
-          "redeem_ucoin_for_order",
-          { p_order_id: orderId, p_ucoin: requestedUcoin },
-        );
-        const redeem = redeemResult as any;
-        if (redeemError || !redeem?.success) {
-          console.error("UCoin redemption failed:", redeemError, redeem);
-          return json({
-            success: false,
-            error: redeem?.error || redeemError?.message || "Could not use your UCoin for this order",
-          }, 400);
-        }
-        ucoinDiscount = Number(redeem.zar_amount ?? redeem.ucoin_value_zar ?? requestedUcoin * 0.1);
-        console.log(`Applied ${requestedUcoin} UCoin (R${ucoinDiscount}) to order ${orderId}`);
-      }
-
-      amountDue = Math.max(round2(total - ucoinDiscount), 0);
-      mPaymentId = `ORDER-${orderId}`;
-      itemName = `Order for ${priced.lines.length} item${priced.lines.length === 1 ? "" : "s"}`;
-
-      // Fully covered by UCoin — no gateway redirect needed.
-      if (amountDue <= 0) {
-        await supabaseAdmin.from("orders").update({
-          payment_status: "paid",
-          status: "processing",
-          payment_method: "ucoin",
-          payment_gateway: "ucoin",
-          updated_at: new Date().toISOString(),
-        }).eq("id", orderId);
-        await supabaseAdmin.rpc("apply_paid_order_stock", { p_order_id: orderId });
-
-        await supabaseAdmin.from("order_payment_attempts").insert({
-          order_id: orderId,
-          user_id: user.id,
-          gateway: "ucoin",
-          method: "ucoin",
-          amount: ucoinDiscount,
-          status: "paid",
-          reference: mPaymentId,
+      if (requestedUcoin > 0) {
+        const { data: redeem, error: redeemError } = await supabaseClient.rpc("redeem_ucoin_for_order", {
+          p_order_id: orderId, p_ucoin: requestedUcoin,
         });
+        if (redeemError || !redeem?.success) {
+          await supabaseClient.rpc("customer_cancel_order", { p_order_id: orderId });
+          return json({ success: false, error: redeem?.error || "Could not use your UCoin for this order" });
+        }
+      }
+
+      const { data: armed, error: armError } = await supabaseAdmin.rpc("arm_marketplace_checkout", {
+        p_order_id: orderId, p_method: paymentData.paymentMethod || null,
+        p_metadata: metadata,
+      });
+      if (armError || !armed) {
+        await supabaseClient.rpc("customer_cancel_order", { p_order_id: orderId });
+        return json({ success: false, error: "Could not prepare payment. Review your cart and try again." });
+      }
+
+      marketplaceOrderId = orderId;
+      amountDue = Number(armed.cash_due);
+      mPaymentId = `ORDER-${orderId}`;
+      itemName = "1145 marketplace order";
+      if (amountDue === 0) {
+        const { data: settled, error: settleError } = await supabaseAdmin.rpc("settle_marketplace_checkout", {
+          p_order_id: orderId, p_provider_reference: null, p_amount: 0,
+        });
+        if (settleError || settled?.outcome !== "paid") {
+          await supabaseClient.rpc("customer_cancel_order", { p_order_id: orderId });
+          return json({ success: false, error: "Could not complete the order. Review your cart and try again." });
+        }
         await recordPurchaseEvent(supabaseAdmin, {
           orderId, userId: user.id, amount: round2(total), sessionId: paymentData.growthSessionId, source: "ucoin",
         });
-
-        return json({ success: true, paidWithUcoin: true, orderId, ucoinDiscount });
+        return json({ success: true, alreadyPaid: total === 0, paidWithUcoin: total > 0, orderId,
+          ucoinDiscount: Number(armed.ucoin_discount) });
       }
-
-      await supabaseAdmin.from("order_payment_attempts").insert({
-        order_id: orderId,
-        user_id: user.id,
-        gateway: "payfast",
-        method: paymentData.paymentMethod || null,
-        amount: amountDue,
-        status: "initiated",
-        reference: mPaymentId,
-        metadata: { ucoin_discount: ucoinDiscount, subtotal, shipping, tax, promo_code: promo?.code ?? null, promo_savings: promoSavings, growth_session: typeof paymentData.growthSessionId === "string" ? paymentData.growthSessionId.slice(0, 64) : null },
-      });
-
-      await supabaseAdmin.from("orders").update({ payment_gateway: "payfast" }).eq("id", orderId);
     }
 
     // Reserve the route under a row lock (UPDATE). A concurrent UCoin
@@ -626,12 +588,25 @@ serve(async (req) => {
       return json({ success: false, error: "Nothing to pay for this request" }, 400);
     }
 
+    const returnUrl = safeReturnUrl(paymentData.returnUrl);
+    const cancelUrl = safeReturnUrl(paymentData.cancelUrl);
+    const orderReturn = (url: string | undefined | null) => {
+      if (!url || !marketplaceOrderId) return url ?? "";
+      const resolved = new URL(url);
+      if (resolved.pathname === "/app-return") {
+        const target = resolved.searchParams.get("to") === "/checkout/cancel" ? "/checkout/cancel" : "/checkout/success";
+        resolved.searchParams.set("to", `${target}?order_id=${marketplaceOrderId}`);
+      } else {
+        resolved.searchParams.set("order_id", marketplaceOrderId);
+      }
+      return resolved.toString();
+    };
     const customerEmail = user.email || paymentData.customerEmail || "";
     const formData: Record<string, string | number> = {
       merchant_id: payfast.merchantId,
       merchant_key: payfast.merchantKey,
-      return_url: safeReturnUrl(paymentData.returnUrl) ?? "",
-      cancel_url: safeReturnUrl(paymentData.cancelUrl) ?? "",
+      return_url: orderReturn(returnUrl),
+      cancel_url: orderReturn(cancelUrl),
       notify_url: payfast.notifyUrl,
       name_first: paymentData.customerFirstName || "",
       name_last: paymentData.customerLastName || "",

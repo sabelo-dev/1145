@@ -110,7 +110,7 @@ const ShipmentTrackingCard: React.FC<{ trackingNumber: string }> = ({ trackingNu
               <img src={brand.logo_url} alt="" className="h-7 w-auto max-w-[120px] rounded bg-white/90 p-0.5 object-contain" referrerPolicy="no-referrer" />
             )}
             <span className="font-semibold">{brand.name}</span>
-            <span className="ml-auto text-xs opacity-80">delivered by 1145 Logistics</span>
+            <span className="ml-auto text-xs opacity-80">delivered by 1145 Fulfilment</span>
           </div>
         )}
         {brand?.message && <p className="px-5 py-2 border-b text-sm">{brand.message}</p>}

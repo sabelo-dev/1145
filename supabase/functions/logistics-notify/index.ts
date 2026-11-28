@@ -1,4 +1,4 @@
-// 1145 Logistics — recipient notifications.
+// 1145 Fulfilment — recipient notifications.
 //
 // Called by the shipment_events trigger (pg_net) with { event_id }. The event
 // is claimed atomically via notified_at before anything is sent, so the
@@ -18,7 +18,7 @@ const INFOBIP_KEY = Deno.env.get("INFOBIP_API_KEY") || "";
 const SMS_SENDER = Deno.env.get("INFOBIP_SMS_SENDER") || "1145";
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const TRACK_BASE = (Deno.env.get("LOGISTICS_TRACK_URL") || "https://1145.io/track").replace(/\/+$/, "");
-const EMAIL_FROM = Deno.env.get("LOGISTICS_EMAIL_FROM") || "1145 Logistics <no-reply@1145.io>";
+const EMAIL_FROM = Deno.env.get("LOGISTICS_EMAIL_FROM") || "1145 Fulfilment <no-reply@1145.io>";
 
 const NOTIFY_STATUSES = ["awaiting_pickup", "out_for_delivery", "delivered", "failed_attempt", "returning", "ready_for_collection"];
 
@@ -121,7 +121,7 @@ async function sendEmail(to: string, subject: string, text: string, s: Shipment)
   const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
   <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
   <table width="100%" style="max-width:520px;background:#ffffff;border-radius:12px;overflow:hidden">
-  <tr><td style="background:#1e3a5f;color:#fff;padding:18px 24px;font-weight:600">1145 Logistics</td></tr>
+  <tr><td style="background:#1e3a5f;color:#fff;padding:18px 24px;font-weight:600">1145 Fulfilment</td></tr>
   <tr><td style="padding:24px;color:#111;font-size:15px;line-height:1.5">
   <p style="margin:0 0 8px;font-size:18px;font-weight:600">${esc(subject)}</p>
   <p style="margin:0 0 16px">${esc(body)}</p>

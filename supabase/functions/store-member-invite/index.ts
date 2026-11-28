@@ -102,7 +102,7 @@ function inviteEmail(storeName: string, role: string, email: string, password: s
       <p style="color:#666;font-size:13px">Copy only the password itself, without spaces before or after it.</p>
       <p>When you first sign in you'll be asked to choose your own password. The temporary one stops working after that.</p>
       <p style="margin:24px 0"><a href="${consoleUrl}" style="background:#0f2a4d;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">Open the order console</a></p>
-      <p style="color:#666;font-size:13px">The button opens ${escapeHtml(siteUrl())}/merchant/console, where you sign in with the details above. Bookmark it, or install it as the 1145 Orders app.</p>`),
+      <p style="color:#666;font-size:13px">The button opens ${escapeHtml(siteUrl())}/merchant/console, where you sign in with the details above. Bookmark it, or install it as the 1145 POS app.</p>`),
   };
 }
 

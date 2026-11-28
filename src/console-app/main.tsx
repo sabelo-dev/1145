@@ -1,4 +1,4 @@
-// Entry point of the "1145 Orders" Android app (orders.html, built with
+// Entry point of the "1145 POS" Android app (orders.html, built with
 // vite.orders.config.ts and packaged by Capacitor into android-orders/).
 // It contains only the order console and what it needs: no shop, rides or
 // other 1145 modules. The same console runs on the web at /merchant/console.

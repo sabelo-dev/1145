@@ -10,7 +10,7 @@ interface InstallPromptEvent extends Event {
 const ORDERS_MANIFEST = "/orders.webmanifest";
 
 /**
- * Makes /merchant/console behave as its own app ("1145 Orders"):
+ * Makes /merchant/console behave as its own app ("1145 POS"):
  *  - points the page at the console's web manifest, so installing from here
  *    gives a separate full-screen app that opens straight on the console;
  *  - keeps the screen awake while the console is visible (Screen Wake Lock);
@@ -34,7 +34,7 @@ export function useConsoleApp() {
 
     const title = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
     const previousTitle = title?.content;
-    if (title) title.content = "1145 Orders";
+    if (title) title.content = "1145 POS";
 
     return () => {
       if (previous) link.setAttribute("href", previous);

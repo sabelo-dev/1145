@@ -34,7 +34,7 @@ const ConsoleSignIn: React.FC = () => {
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <MonitorSmartphone className="mx-auto mb-2 h-10 w-10 text-primary" />
-          <CardTitle className="text-2xl">1145 Orders</CardTitle>
+          <CardTitle className="text-2xl">1145 POS</CardTitle>
           <CardDescription>Sign in with your 1145 account to run your store's orders.</CardDescription>
         </CardHeader>
         <CardContent>

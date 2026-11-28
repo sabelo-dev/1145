@@ -1,3 +1,4 @@
+import TripPinVerification from "@/components/rides/TripPinVerification";
 /// <reference types="google.maps" />
 import React, { useState, useEffect, useCallback } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -140,11 +141,15 @@ const DriverRideRequests: React.FC<DriverRideRequestsProps> = ({ driver, onRideA
     setActionLoading(rideId);
     const updateData: Record<string, any> = { status: newStatus };
     if (newStatus === "arrived") updateData.arrived_at = new Date().toISOString();
-    if (newStatus === "in_progress") updateData.started_at = new Date().toISOString();
-    if (newStatus === "completed") updateData.completed_at = new Date().toISOString();
     if (newStatus === "cancelled") { updateData.cancelled_at = new Date().toISOString(); updateData.cancelled_by = "driver"; }
 
-    const { error } = await supabase.from("rides").update(updateData as any).eq("id", rideId);
+    const result = newStatus === "in_progress"
+      ? await supabase.rpc("start_verified_ride", { p_ride_id: rideId })
+      : newStatus === "completed"
+        ? await supabase.functions.invoke("ride-payment", { body: { rideId, action: "complete" } })
+        : await supabase.from("rides").update(updateData).eq("id", rideId);
+    const { error } = result;
+    const payment = newStatus === "completed" ? result.data?.payment_status : null;
     if (error) {
       toast({ variant: "destructive", title: "Error", description: "Could not update ride." });
     } else {
@@ -152,7 +157,7 @@ const DriverRideRequests: React.FC<DriverRideRequestsProps> = ({ driver, onRideA
         arriving: "Passenger notified you're on the way.",
         arrived: "Passenger notified you are at the pickup.",
         in_progress: "Trip started!",
-        completed: "Trip completed!",
+        completed: payment === "completed" ? "Trip completed. Payment confirmed." : "Trip completed. Payment is still outstanding.",
         cancelled: "Ride cancelled.",
       };
       toast({ title: "Updated", description: msg[newStatus] || "Done." });
@@ -292,6 +297,11 @@ const DriverRideRequests: React.FC<DriverRideRequestsProps> = ({ driver, onRideA
 
             <Separator />
 
+            {activeRide.status === "arrived" && (
+              <TripPinVerification key={activeRide.id} rideId={activeRide.id} role="driver"
+                onVerified={actionLoading ? undefined : () => updateRideStatus(activeRide.id, "in_progress")} />
+            )}
+
             <div className="flex gap-2.5">
               {activeRide.status === "accepted" && (
                 <Button className="flex-1 h-11 rounded-xl font-semibold" onClick={() => updateRideStatus(activeRide.id, "arriving")} disabled={!!actionLoading}>
@@ -303,14 +313,9 @@ const DriverRideRequests: React.FC<DriverRideRequestsProps> = ({ driver, onRideA
                   <MapPin className="h-4 w-4 mr-2" />At Pickup
                 </Button>
               )}
-              {activeRide.status === "arrived" && (
-                <Button className="flex-1 h-11 rounded-xl font-semibold" onClick={() => updateRideStatus(activeRide.id, "in_progress")} disabled={!!actionLoading}>
-                  <Car className="h-4 w-4 mr-2" />Start Trip
-                </Button>
-              )}
               {activeRide.status === "in_progress" && (
                 <Button className="flex-1 h-11 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-700" onClick={() => updateRideStatus(activeRide.id, "completed")} disabled={!!actionLoading}>
-                  <Check className="h-4 w-4 mr-2" />Complete Trip
+                  <Check className="h-4 w-4 mr-2" />{activeRide.payment_method === "cash" ? "Confirm Cash and Complete" : "Complete Trip"}
                 </Button>
               )}
               {activeRide.status !== "in_progress" && (

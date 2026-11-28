@@ -52,13 +52,13 @@ const config: CapacitorConfig = {
   },
 };
 
-// The "1145 Orders" app: the order console on its own, for shop tablets.
+// The "1145 POS" app: the order console on its own, for shop tablets.
 // Selected with CAP_APP=orders (scripts/cap-orders.mjs); its Android project
 // is android-orders/ and its web build dist-orders/ (vite.orders.config.ts).
 // Like the main app's, this app ID can never change after the first store upload.
 const ordersConfig: CapacitorConfig = {
   appId: 'io.lifestyle1145.orders',
-  appName: '1145 Orders',
+  appName: '1145 POS',
   webDir: 'dist-orders',
   backgroundColor: '#04070f', // web view behind the load animation, no white flash
   includePlugins: withoutBackgroundLocation,
@@ -93,13 +93,13 @@ const driverConfig: CapacitorConfig = {
     Keyboard: { resize: 'body', resizeOnFullScreen: true },
   },
 };
-// The "1145 Logistics" app: the logistics operations console (shipments,
+// The "1145 Fulfilment" app: the logistics operations console (shipments,
 // dispatch, routes, scanning). Selected with CAP_APP=logistics
 // (scripts/cap-logistics.mjs); its Android project is android-logistics/ and
 // its web build dist-logistics/ (vite.logistics.config.ts).
 const logisticsConfig: CapacitorConfig = {
   appId: 'io.lifestyle1145.logistics',
-  appName: '1145 Logistics',
+  appName: '1145 Fulfilment',
   webDir: 'dist-logistics',
   backgroundColor: '#04070f', // web view behind the load animation, no white flash
   includePlugins: withoutBackgroundLocation,

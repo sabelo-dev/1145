@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -182,6 +182,8 @@ const CheckoutForm: React.FC<CheckoutFormProps> = ({
   // A promo can shrink the total below UCoin already entered.
   const ucoinApplied = Math.min(ucoinToApply, Math.ceil(Math.round(orderTotal * 100) / (UCOIN_RAND_VALUE * 100)));
 
+  const checkoutRequest = useRef<{ fingerprint: string; id: string }>();
+
   const onSubmit = async (values: CheckoutFormValues) => {
     if (!cart?.items?.length) {
       toast({
@@ -196,9 +198,15 @@ const CheckoutForm: React.FC<CheckoutFormProps> = ({
 
     try {
       if (["cc", "ef", "mp", "mc", "sc", "ss"].includes(values.paymentMethod)) {
-        const { data: paymentData, error } = await supabase.functions.invoke('payfast-payment', {
+        const fingerprint = JSON.stringify([values, cart.items.map(({ productId, quantity, variationId }) =>
+          [productId, variationId, quantity]), ucoinApplied, promo?.code]);
+        if (checkoutRequest.current?.fingerprint !== fingerprint) {
+          checkoutRequest.current = { fingerprint, id: crypto.randomUUID() };
+        }
+        const { data: paymentData, error } = await supabase.functions.invoke("payfast-payment", {
           // The edge function prices the cart itself; totals here are display-only.
           body: {
+            checkoutRequestId: checkoutRequest.current.id,
             itemName: `Order for ${cart.items.length} items`,
             returnUrl: paymentReturnUrl("/checkout/success"),
             cancelUrl: paymentReturnUrl("/checkout/cancel"),
@@ -234,17 +242,23 @@ const CheckoutForm: React.FC<CheckoutFormProps> = ({
           throw new Error("No response from payment gateway");
         }
 
+        if (paymentData?.success && paymentData?.alreadyPaid) {
+          navigate(`/checkout/success?order_id=${encodeURIComponent(paymentData.orderId)}`);
+          return;
+        }
+
         if (paymentData?.success && paymentData?.paidWithUcoin) {
           clearCart();
           toast({
             title: "Order paid with UCoin",
             description: "Your UCoin covered this order in full. We are preparing it now.",
           });
-          navigate("/checkout/success");
+          navigate(`/checkout/success?order_id=${encodeURIComponent(paymentData.orderId)}`);
           return;
         }
 
         if (paymentData?.error) {
+          checkoutRequest.current = undefined;
           throw new Error(paymentData.error);
         }
 
