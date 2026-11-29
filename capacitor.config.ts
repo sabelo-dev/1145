@@ -154,10 +154,25 @@ const merchantConfig: CapacitorConfig = {
   },
 };
 
+const xixlvConfig: CapacitorConfig = {
+  appId: 'io.lifestyle1145.xixlv',
+  appName: 'XIXLV',
+  webDir: 'dist-xixlv',
+  backgroundColor: '#04070f',
+  includePlugins: ['@capacitor/app', '@capacitor/browser', '@capacitor/keyboard', '@capacitor/splash-screen', '@capacitor/status-bar'],
+  android: { path: 'android-xixlv', allowMixedContent: false },
+  ios: { path: 'ios-xixlv' },
+  plugins: {
+    SplashScreen: { launchShowDuration: 1500, launchAutoHide: true, backgroundColor: '#04070f', showSpinner: false },
+    Keyboard: { resize: 'body', resizeOnFullScreen: true },
+  },
+};
+
 const apps: Record<string, CapacitorConfig> = {
   driver: driverConfig,
   orders: ordersConfig,
   logistics: logisticsConfig,
   merchant: merchantConfig,
+  xixlv: xixlvConfig,
 };
 export default apps[process.env.CAP_APP ?? ''] ?? config;

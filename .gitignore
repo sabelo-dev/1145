@@ -52,3 +52,6 @@ dist-driver/
 # Price re-run previews and backups (scripts/reprice-products.mjs)
 reprice-preview-*.csv
 reprice-backup-*.json
+
+# Standalone XIXLV mobile app
+dist-xixlv/

@@ -33,3 +33,31 @@ All four use one 1145 account per person and one Supabase backend. What a person
 - All names, orders, amounts and tracking numbers are made up. No live account or customer data was used.
 - Maps show "Map preview unavailable" because the capture had no connection to Google Maps.
 - In the diagrams: dark = start or end, white = step, blue = checked by the server, yellow dashed = decision, red = stopped or needs attention.
+
+## XIXLV financing workspace and simulation
+
+Open **XIXLV workspace** from the 1145 admin sidebar, or use
+`/xixlv/workspace` with a designated staff account. Sign in with the existing
+1145 account and complete two-factor verification.
+
+| Role | Access |
+| --- | --- |
+| 1145 platform admin | Assign or revoke roles for other staff and view audit records |
+| Marketplace | Add or remove the funding tag, configure batches and save offer versions |
+| Finance | Record an independent finance decision on the current version |
+| Compliance | Record an independent compliance decision on the current version |
+| Auditor | Read internal catalogue, offers and recent audit history |
+
+Each offer revision creates a new version with its own review record. A review
+decision needs an evidence reference or rationale. For batch and offer forms,
+R1 is 100 cents. A rate of 1% is 100 basis points. Opening and closing times
+are entered in Johannesburg time. Record the actual legal borrower identity
+in internal drafts and reference supporting documents in an approved private
+document store.
+
+The signed-in **Participant demo** at `/xixlv` and `/xixlv/portfolio` uses a
+synthetic borrower and batch. Use it to calculate illustrations, reserve mock
+capacity, confirm simulated funding and try partial or full mock repayment.
+Each 1145 account gets its own simulated R100,000 batch across all three terms.
+Reservations expire after 15 minutes. Demo records never represent a real
+agreement, receipt or balance.

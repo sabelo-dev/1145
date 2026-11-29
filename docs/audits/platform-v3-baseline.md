@@ -107,3 +107,41 @@ reverts the database (`DROP FUNCTION public.customer_cancel_order(uuid);`).
 
 After this, Phase 1 (customer commerce) can start. Search with `pg_trgm` and the refund path are the most valuable
 items there.
+
+## XIXLV financing integration addendum (29 November 2026)
+
+| Integration | Repository evidence and implementation decision |
+| --- | --- |
+| Catalogue | The internal official store is pinned to `stores.slug = 'xixlv'`. The workspace reads its products, images and variation IDs directly and stores a snapshot with each offer version. Eligibility is an internal `xixlv-funding` record keyed by source UUID. Deletion removes eligibility for future versions and leaves history accessible. |
+| Identity and authority | Supabase Auth supplies identity and the MFA assurance level. Platform administrators assign dedicated module roles. Finance and compliance decisions are version-specific and must come from different users, neither of whom authored the version. |
+| Sales and inventory | Existing marketplace orders, POS stock, refunds and fulfilment remain in their respective domains. Stock quantity is catalogue information in a snapshot. It does not determine contractual repayment. |
+| Payment and payout | Ordinary 1145 PayFast checkout and wallet operations exist in the repository. There is no recorded approval for their use in XIXLV financing. The simulation writes to isolated tables and does not call those integrations. |
+| Rewards | Neither the internal workspace nor the simulation emits UCoin, mining, referral or Social Partner reward events. |
+| Entity and documents | The brand and storefront are confirmed by repository source. A legal borrower, any guarantor, executed agreements, verified provider permissions and launch approvals require external evidence. Internal draft fields capture references while the demo uses a synthetic borrower. |
+
+### Calculation and deployment
+
+Annual simple interest uses principal cents multiplied by basis points and
+calendar days, divided by 3,650,000. Fixed-term interest uses principal cents
+multiplied by basis points, divided by 10,000. PostgreSQL numeric arithmetic
+rounds interest once, to the nearest cent with half-cent amounts rounded up.
+The maturity amount is principal plus that rounded interest. The simple
+annualised comparison is calculated without compounding. The example maturity
+date adds the specified number of Johannesburg calendar days. Any business-day
+adjustment or interest change requires an approved agreement rule.
+
+Apply migrations `20261129130000_xixlv_internal_workspace.sql` and
+`20261129140000_xixlv_simulation.sql` in that order to staging before deploying
+the web routes. Bootstrap access with the existing platform administrator and
+MFA. To withdraw the demo during staging, remove the routes and revoke the
+XIXLV public RPC grants. Preserve audit records and offer history. No financial
+provider secret or production release flag is required for this implementation.
+
+Tag and source status are checked transactionally against the shared catalogue
+when staff save or review a version. A queued sync consumer and lag alarm are
+needed if a publication read model or external catalogue is introduced.
+Live publication, production identity and application checks, executed
+agreements, receipt integrations, accounting ledger, treasury operations,
+repayments and statements remain pending. Confirm the legal borrower, provider
+acceptance, financial accounting design and documented approval gates before
+an authorised funding pilot.

@@ -12,7 +12,7 @@ type Stage = "loading" | "challenge" | "enroll" | "done";
  * TOTP second factor (Google Authenticator, Microsoft Authenticator, 1Password…).
  * Verifies an existing factor, or enrols a new one, upgrading the session to AAL2.
  */
-const MfaSetup: React.FC<{ onVerified: () => void; forceEnroll?: boolean }> = ({ onVerified, forceEnroll }) => {
+const MfaSetup: React.FC<{ onVerified: () => void; forceEnroll?: boolean; friendlyName?: string }> = ({ onVerified, forceEnroll, friendlyName = "1145 Fulfilment" }) => {
   const [stage, setStage] = useState<Stage>("loading");
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
@@ -38,7 +38,7 @@ const MfaSetup: React.FC<{ onVerified: () => void; forceEnroll?: boolean }> = ({
       for (const f of data.all.filter((x) => x.status !== "verified")) {
         await supabase.auth.mfa.unenroll({ factorId: f.id });
       }
-      const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `1145 Fulfilment ${new Date().toISOString().slice(0, 10)}` });
+      const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `${friendlyName} ${new Date().toISOString().slice(0, 10)}` });
       if (enrollErr || !enrolled) {
         setError(enrollErr?.message ?? "Could not start enrolment");
         return;
@@ -48,7 +48,7 @@ const MfaSetup: React.FC<{ onVerified: () => void; forceEnroll?: boolean }> = ({
       setSecret(enrolled.totp.secret);
       setStage("enroll");
     })();
-  }, [forceEnroll]);
+  }, [forceEnroll, friendlyName]);
 
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();

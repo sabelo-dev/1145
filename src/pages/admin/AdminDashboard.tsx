@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -230,6 +231,9 @@ const AdminDashboardContent: React.FC<AdminDashboardContentProps> = ({
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild><Link to="/admin/xixlv">XIXLV workspace</Link></SidebarMenuButton>
+            </SidebarMenuItem>
             {sidebarItems.map((item) => (
               <SidebarMenuItem key={item.id}>
                 <SidebarMenuButton
@@ -293,7 +297,10 @@ const AdminDashboardContent: React.FC<AdminDashboardContentProps> = ({
         <main className="flex-1 min-w-0 overflow-x-hidden p-4 md:p-6 bg-background">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full h-full">
             <TabsList className="hidden">
-              {sidebarItems.map((item) => (
+              <SidebarMenuItem>
+              <SidebarMenuButton asChild><Link to="/admin/xixlv">XIXLV workspace</Link></SidebarMenuButton>
+            </SidebarMenuItem>
+            {sidebarItems.map((item) => (
                 <TabsTrigger key={item.id} value={item.id}>
                   {item.title}
                 </TabsTrigger>
