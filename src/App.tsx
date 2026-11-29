@@ -97,7 +97,7 @@ const AuctionCheckoutSuccessPage = lazyWithRetry(() => import("@/pages/AuctionCh
 const ShippingPage = lazyWithRetry(() => import("@/pages/ShippingPage"));
 const ReturnsPage = lazyWithRetry(() => import("@/pages/ReturnsPage"));
 const TermsPage = lazyWithRetry(() => import("@/pages/TermsPage"));
-const XixlvDemoPage = lazyWithRetry(() => import("@/pages/xixlv/XixlvDemoPage"));
+const XixlvExplorePage = lazyWithRetry(() => import("@/pages/xixlv/XixlvExplorePage"));
 const XixlvWorkspacePage = lazyWithRetry(() => import("@/pages/xixlv/XixlvWorkspacePage"));
 const CompetitionTermsPage = lazyWithRetry(() => import("@/pages/CompetitionTermsPage"));
 const FoundersPassPage = lazyWithRetry(() => import("@/pages/FoundersPassPage"));
@@ -306,8 +306,8 @@ function AppRouter() {
           } />
         </Route>
         
-        <Route path="xixlv" element={<ProtectedRoute requireAuth><XixlvDemoPage /></ProtectedRoute>} />
-        <Route path="xixlv/portfolio" element={<ProtectedRoute requireAuth><XixlvDemoPage /></ProtectedRoute>} />
+        <Route path="xixlv" element={<ProtectedRoute requireAuth><XixlvExplorePage /></ProtectedRoute>} />
+        <Route path="xixlv/portfolio" element={<Navigate to="/xixlv" replace />} />
         <Route path="xixlv/workspace" element={<ProtectedRoute requireAuth><XixlvWorkspacePage /></ProtectedRoute>} />
         <Route path="admin/xixlv" element={<Navigate to="/xixlv/workspace" replace />} />
         <Route path="package/send" element={<PackageSendPage />} />

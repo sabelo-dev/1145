@@ -38,6 +38,7 @@ before(async () => {
     CREATE TABLE public.stores(id uuid PRIMARY KEY,slug text,merchant_id uuid);
     CREATE TABLE public.products(id uuid PRIMARY KEY,store_id uuid,name text,description text,category text,price numeric,
       quantity integer,updated_at timestamptz,status text,slug text);
+    CREATE TABLE public.wishlists(user_id uuid,product_id uuid,PRIMARY KEY(user_id,product_id));
     CREATE TABLE public.product_images(id uuid,product_id uuid,image_url text,position integer);
     CREATE TABLE public.product_variations(id uuid,product_id uuid);
   `);
@@ -142,5 +143,78 @@ test("synthetic reservations share capacity, bind terms, isolate accounts and pr
   await rpc("xixlv_demo_reserve", [id(22), 90, 10000]);
   await rpc("xixlv_demo_repay", [first, id(25), (BigInt(position.maturity_cents) - 10000n).toString()]);
   assert.equal((await rpc<Position[]>("xixlv_demo_portfolio")).find((entry) => entry.id === first)?.repaid_cents, position.maturity_cents);
+  await db.exec("RESET ROLE");
+});
+
+test("catalogue XP is private, idempotent and excludes other stores and unpublished products", async () => {
+  await db.exec(await readFile(new URL("../supabase/migrations/20261129150000_xixlv_discoveries.sql", import.meta.url), "utf8"));
+  await db.query(`
+    INSERT INTO public.products VALUES
+      ($1,$4,'Sample','Fabric','Clothing',100,5,now(),'approved','sample'),
+      ($2,$4,'Private','Fabric','Clothing',100,5,now(),'draft','private'),
+      ($3,$4,'Second','Fabric','Accessories',100,5,now(),'active','second')
+  `, [product, id(30), id(31), store]);
+  await user(outsider, "aal1");
+  type Result = { products: { id: string; discovered: boolean }[]; discovery_count: number; category_count: number; xp: number };
+  assert.deepEqual((await rpc<Result>("xixlv_explore")).products.map((p) => p.id), [product, id(31)]);
+  await assert.rejects(rpc("xixlv_discover_product", [foreign]), { code: "22023" });
+  await assert.rejects(rpc("xixlv_discover_product", [id(30)]), { code: "22023" });
+  await rpc("xixlv_discover_product", [product]);
+  await rpc("xixlv_discover_product", [product]);
+  await rpc("xixlv_discover_product", [id(31)]);
+  const result = await rpc<Result>("xixlv_explore", ["accessories", 0]);
+  assert.deepEqual(result.products.map(({ id: resultId, discovered }) => [resultId, discovered]), [[id(31), true]]);
+  assert.deepEqual([result.discovery_count, result.category_count, result.xp], [2, 2, 20]);
+  await assert.rejects(rpc("xixlv_demo_portfolio"), { code: "42501" });
+  await assert.rejects(rpc("xixlv_preview_return", [10000, 1200, 30, "annual_simple"]), { code: "42501" });
+  await user(finance, "aal1");
+  assert.equal((await rpc<Result>("xixlv_explore")).xp, 0);
+  await db.exec("RESET ROLE");
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM xixlv.demo_positions")).rows[0].count, 3);
+});
+
+test("daily discovery resets at Johannesburg midnight and collection filters are account-scoped", async () => {
+  await db.exec(await readFile(new URL("../supabase/migrations/20261129160000_xixlv_daily_quest.sql", import.meta.url), "utf8"));
+  type Daily = { products: { id: string }[]; daily_complete: boolean; daily_reset_at: string; has_undiscovered: boolean; xp: number };
+  await db.query(`
+    UPDATE xixlv.discoveries SET discovered_at =
+      ((now() AT TIME ZONE 'Africa/Johannesburg')::date::timestamp AT TIME ZONE 'Africa/Johannesburg') - interval '1 second'
+    WHERE user_id=$1
+  `, [outsider]);
+  await user(outsider, "aal1");
+  const beforeReset = await rpc<Daily>("xixlv_explore_challenges", ["", 0, "collected"]);
+  assert.equal(beforeReset.daily_complete, false);
+  assert.equal(beforeReset.xp, 20);
+  assert.equal(new Date(beforeReset.daily_reset_at).getUTCHours(), 22);
+  assert.deepEqual(beforeReset.products.map((p) => p.id), [product, id(31)]);
+  assert.deepEqual((await rpc<Daily>("xixlv_explore_challenges", ["Accessories", 0, "remaining"])).products, []);
+  await assert.rejects(rpc("xixlv_explore_challenges", ["", 0, "invalid"]), { code: "22023" });
+  await user(finance, "aal1");
+  assert.deepEqual((await rpc<Daily>("xixlv_explore_challenges", ["", 0, "collected"])).products, []);
+  assert.equal((await rpc<Daily>("xixlv_explore_challenges", ["", 0, "remaining"])).has_undiscovered, true);
+  await rpc("xixlv_discover_product", [product]);
+  const completed = await rpc<Daily>("xixlv_explore_challenges", ["", 0, "remaining"]);
+  assert.equal(completed.daily_complete, true);
+  assert.equal(completed.xp, 10);
+  assert.deepEqual(completed.products.map((p) => p.id), [id(31)]);
+  await db.exec("RESET ROLE");
+});
+
+test("spotlight uses visible catalogue imagery and Saved uses the 1145 account wishlist", async () => {
+  await db.exec(await readFile(new URL("../supabase/migrations/20261129170000_xixlv_spotlight_and_wishlist.sql", import.meta.url), "utf8"));
+  await db.query("INSERT INTO public.product_images VALUES ($1,$2,'https://example.test/one.jpg',0),($3,$4,'https://example.test/two.jpg',0)",
+    [id(40), product, id(41), id(31)]);
+  await db.query("INSERT INTO public.wishlists VALUES ($1,$3),($1,$4),($2,$5)", [outsider, finance, product, foreign, id(31)]);
+  type Catalogue = { products: { id: string; saved: boolean }[]; spotlight: { id: string; image_url: string }; xp: number };
+  await user(finance, "aal1");
+  const saved = await rpc<Catalogue>("xixlv_explore_challenges", ["", 0, "saved"]);
+  assert.deepEqual(saved.products.map(({ id: productId, saved: isSaved }) => [productId, isSaved]), [[id(31), true]]);
+  assert.equal(saved.spotlight.id, id(31));
+  assert.equal(saved.spotlight.image_url, "https://example.test/two.jpg");
+  assert.equal(saved.xp, 10);
+  await user(outsider, "aal1");
+  const other = await rpc<Catalogue>("xixlv_explore_challenges", ["", 0, "saved"]);
+  assert.deepEqual(other.products.map((entry) => entry.id), [product]);
+  assert.equal(other.xp, 20);
   await db.exec("RESET ROLE");
 });

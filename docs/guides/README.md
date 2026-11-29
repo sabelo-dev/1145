@@ -34,7 +34,7 @@ All four use one 1145 account per person and one Supabase backend. What a person
 - Maps show "Map preview unavailable" because the capture had no connection to Google Maps.
 - In the diagrams: dark = start or end, white = step, blue = checked by the server, yellow dashed = decision, red = stopped or needs attention.
 
-## XIXLV financing workspace and simulation
+## XIXLV catalogue challenges and staff workspace
 
 Open **XIXLV workspace** from the 1145 admin sidebar, or use
 `/xixlv/workspace` with a designated staff account. Sign in with the existing
@@ -55,9 +55,14 @@ are entered in Johannesburg time. Record the actual legal borrower identity
 in internal drafts and reference supporting documents in an approved private
 document store.
 
-The signed-in **Participant demo** at `/xixlv` and `/xixlv/portfolio` uses a
-synthetic borrower and batch. Use it to calculate illustrations, reserve mock
-capacity, confirm simulated funding and try partial or full mock repayment.
-Each 1145 account gets its own simulated R100,000 batch across all three terms.
-Reservations expire after 15 minutes. Demo records never represent a real
-agreement, receipt or balance.
+Open **Explore XIXLV** at `/xixlv` to browse the live XIXLV catalogue. Open an
+item and collect its discovery to earn 10 XP once. Challenges track a first
+discovery, five different products, and three distinct catalogue categories.
+The daily quest completes with one new discovery and resets at midnight in
+Johannesburg. Use **Undiscovered** to find new items and **My collection** to
+revisit products you have collected that are still in the catalogue. The
+spotlight highlights a product with catalogue photography and prefers something
+you have yet to collect. Save pieces from product details to the same 1145
+wishlist used by the main app. **Saved** lists those pieces inside XIXLV.
+Progress follows the signed-in 1145 account on web and mobile. XP has no cash,
+UCoin, or financing value.

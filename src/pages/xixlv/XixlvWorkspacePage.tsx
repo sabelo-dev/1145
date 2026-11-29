@@ -165,7 +165,7 @@ export default function XixlvWorkspacePage() {
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-3xl font-semibold tracking-tight">XIXLV staff workspace</h1>
         <p className="mt-2 text-muted-foreground">Internal preparation and review. Live publication and funding are unavailable.</p></div>
-      <Button asChild variant="outline"><Link to="/xixlv">Participant demo</Link></Button>
+      <Button asChild variant="outline"><Link to="/xixlv">Catalogue challenges</Link></Button>
     </header>
     {level.isPending && <p role="status">Checking session...</p>}
     {level.isError && <p role="alert">Could not verify the session.</p>}

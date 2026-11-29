@@ -241,7 +241,7 @@ invite code after signing in.
 ## XIXLV standalone mobile app
 
 XIXLV has the bundle ID `io.lifestyle1145.xixlv` on Android and iOS. The app
-opens the signed-in demo and staff workspace. Staff permissions and MFA are
+opens the signed-in catalogue challenges and staff workspace. Staff permissions and MFA are
 enforced by Supabase. Existing 1145 accounts sign in with email and password.
 Account creation and password reset use the 1145 website.
 
@@ -259,6 +259,7 @@ Use the XIXLV store signing credentials for a distribution build. For iOS, use
 `npm run xixlv:sync:ios` and `npm run xixlv:open:ios` on macOS with Xcode,
 then configure the signing team for `ios-xixlv`.
 
-Point the build at a Supabase environment with both XIXLV migrations applied.
-The mobile app shares the web demo's synthetic funding controls and staff
-review workflow. It cannot publish offers or accept real money.
+Apply the XIXLV migrations through `20261129170000_xixlv_spotlight_and_wishlist.sql`
+before deploying the new web or mobile build. The app shares catalogue
+challenge progress with the web experience. The staff workspace supports
+internal review only.

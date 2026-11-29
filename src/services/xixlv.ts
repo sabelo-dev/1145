@@ -40,26 +40,12 @@ export interface Workspace {
   offers: Offer[];
   audit: { id: number; actor_id: string; action: string; target_id: string; created_at: string; details: Record<string, unknown> }[];
 }
-export interface Preview {
-  principal_cents: string;
-  interest_cents: string;
-  maturity_cents: string;
-  annual_bps: string;
-  maturity_date: string | null;
-}
-
 // The internal schema is accessed through guarded RPCs only.
 const client = supabase as unknown as SupabaseClient;
 export async function xixlvRpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await client.rpc(name, args);
   if (error) throw new Error(error.message);
   return data as T;
-}
-
-export function hundredths(value: string): string {
-  const match = /^(\d{1,11})(?:\.(\d{1,2}))?$/.exec(value.trim());
-  if (!match) throw new Error("Use a positive number with up to two decimal places.");
-  return (BigInt(match[1]) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"))).toString();
 }
 
 export function zar(cents: string | number) {

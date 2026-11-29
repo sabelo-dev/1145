@@ -12,6 +12,12 @@ interface WishlistContextType {
   isLoading: boolean;
 }
 
+const wishlistChanged = "1145:wishlist-changed";
+
+export function notifyWishlistChanged() {
+  window.dispatchEvent(new Event(wishlistChanged));
+}
+
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 
 export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -47,7 +53,10 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     fetchWishlist();
-  }, [fetchWishlist]);
+    if (!user) return;
+    window.addEventListener(wishlistChanged, fetchWishlist);
+    return () => window.removeEventListener(wishlistChanged, fetchWishlist);
+  }, [fetchWishlist, user]);
 
   useEffect(() => {
     if (!user) {

@@ -145,3 +145,11 @@ agreements, receipt integrations, accounting ledger, treasury operations,
 repayments and statements remain pending. Confirm the legal borrower, provider
 acceptance, financial accounting design and documented approval gates before
 an authorised funding pilot.
+
+### Catalogue challenge update
+
+Migration `20261129150000_xixlv_discoveries.sql` retires client access to the
+financing calculator and simulation RPCs. It preserves historical records and
+adds per-account catalogue discoveries. Each visible XIXLV product can be
+collected once. XP is a display score with no payout or reward integration.
+The staff offer and review workflow remains available with MFA.

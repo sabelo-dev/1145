@@ -18,7 +18,7 @@ import { initNative, openExternal } from "@/lib/native";
 import { refetchOnAppResume } from "@/lib/queryFocus";
 import "@/index.css";
 
-const Demo = lazyWithRetry(() => import("@/pages/xixlv/XixlvDemoPage"));
+const Explore = lazyWithRetry(() => import("@/pages/xixlv/XixlvExplorePage"));
 const Workspace = lazyWithRetry(() => import("@/pages/xixlv/XixlvWorkspacePage"));
 const client = new QueryClient();
 refetchOnAppResume();
@@ -89,7 +89,7 @@ function MobileApp() {
     <header className="border-b bg-background">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
         <nav className="flex gap-1" aria-label="XIXLV">
-          <Button variant="ghost" asChild><NavLink to="/xixlv" end className="aria-[current=page]:bg-accent">Demo</NavLink></Button>
+          <Button variant="ghost" asChild><NavLink to="/xixlv" end className="aria-[current=page]:bg-accent">Explore</NavLink></Button>
           <Button variant="ghost" asChild><NavLink to="/xixlv/workspace" className="aria-[current=page]:bg-accent">Workspace</NavLink></Button>
         </nav>
         <Button variant="ghost" onClick={() => void signOut()} disabled={signingOut}>Sign out</Button>
@@ -98,8 +98,8 @@ function MobileApp() {
     </header>
     <Suspense fallback={<p role="status" className="p-6">Loading...</p>}>
       <Routes>
-        <Route path="/xixlv" element={<Demo />} />
-        <Route path="/xixlv/portfolio" element={<Demo />} />
+        <Route path="/xixlv" element={<Explore />} />
+        <Route path="/xixlv/portfolio" element={<Navigate to="/xixlv" replace />} />
         <Route path="/xixlv/workspace" element={<Workspace />} />
         <Route path="*" element={<Navigate to="/xixlv" replace />} />
       </Routes>
