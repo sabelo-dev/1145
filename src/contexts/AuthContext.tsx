@@ -1,10 +1,11 @@
 import React, { createContext, useState, useContext, useEffect, useRef } from "react";
-import { User, Profile } from "@/types";
+import { User, Profile, type AppRole } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Session } from "@supabase/supabase-js";
 import { useLoadingManager } from "@/hooks/useLoadingManager";
 import { getAppUrl } from "@/lib/appUrl";
+import { additionalDashboard, type TeamWorkspace } from "@/lib/workspaceRoles";
 
 interface AuthContextType {
   user: User | null;
@@ -12,6 +13,8 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ redirectPath?: string }>;
   register: (email: string, password: string, name: string, role?: 'consumer' | 'merchant' | 'driver' | 'influencer' | 'restaurateur') => Promise<{ redirectPath?: string }>;
   logout: () => Promise<void>;
+  roles: readonly AppRole[];
+  teamWorkspaces: readonly TeamWorkspace[];
   isMerchant: boolean;
   isAdmin: boolean;
   isDriver: boolean;
@@ -28,6 +31,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [roles, setRoles] = useState<AppRole[]>([]);
+  const [teamWorkspaces, setTeamWorkspaces] = useState<TeamWorkspace[]>([]);
   const [isMerchant, setIsMerchant] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isDriver, setIsDriver] = useState(false);
@@ -64,6 +69,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearAuthState = () => {
     loadedUserIdRef.current = null;
     setUser(null);
+    setRoles([]);
+    setTeamWorkspaces([]);
     setSession(null);
     setIsMerchant(false);
     setIsAdmin(false);
@@ -107,14 +114,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // Set from the sign-up choice straight away; the restaurateur role is added once roles load.
+    // Keep the signup route available while the restaurateur profile is being created.
     const joinedAsRestaurateur = session.user.user_metadata?.joining_as === 'restaurateur';
-    setIsRestaurateur(joinedAsRestaurateur);
+
 
     try {
-      const [profileResult, rolesResult] = await Promise.all([
+      const [profileResult, rolesResult, workspaceResult] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
-        supabase.from('user_roles').select('role').eq('user_id', session.user.id)
+        supabase.from('user_roles').select('role').eq('user_id', session.user.id),
+        supabase.rpc("my_app_workspaces"),
       ]);
       
       if (profileResult.error) {
@@ -127,6 +135,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const profile = profileResult.data;
       const roles = rolesResult.data || [];
       const userRoles = roles.map(r => r.role);
+      setRoles(userRoles);
+      setTeamWorkspaces((workspaceResult.data ?? []) as TeamWorkspace[]);
       
       if (profile) {
         const [merchantStatus, driverStatus] = await Promise.all([
@@ -134,11 +144,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           checkDriverStatus(profile.id)
         ]);
         
-        let primaryRole: 'admin' | 'merchant' | 'consumer' = 'consumer';
+        let primaryRole: AppRole = userRoles.includes(profile.role) ? profile.role : 'consumer';
         if (userRoles.includes('admin')) {
           primaryRole = 'admin';
         } else if (driverStatus || userRoles.includes('driver')) {
-          primaryRole = 'consumer';
+          primaryRole = 'driver';
         } else if (merchantStatus || userRoles.includes('merchant')) {
           primaryRole = 'merchant';
         }
@@ -177,6 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsMerchant(false);
         setIsDriver(false);
         setIsInfluencer(false);
+        setIsRestaurateur(joinedAsRestaurateur);
       }
     } catch (error) {
       console.error('Error loading user profile:', error);
@@ -353,6 +364,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const { data: storeAccess } = await (supabase as unknown as { rpc: (fn: string) => PromiseLike<{ data: unknown }> })
             .rpc('merchant_my_access');
           if (Array.isArray(storeAccess) && storeAccess.length > 0) redirectPath = '/merchant/console';
+          else redirectPath = additionalDashboard(userRoles) ?? redirectPath;
         }
 
         toast({
@@ -517,7 +529,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading: loadingManager.isLoading, login, register, logout, isMerchant, isAdmin, isDriver, isInfluencer, isRestaurateur, refreshUserProfile, verifyEmailOtp, resendVerification }}>
+    <AuthContext.Provider value={{ user, isLoading: loadingManager.isLoading, login, register, logout, roles, teamWorkspaces, isMerchant, isAdmin, isDriver, isInfluencer, isRestaurateur, refreshUserProfile, verifyEmailOtp, resendVerification }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,234 +1,141 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, CalendarDays, FileText, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, CardContent } from "@/components/ui/card";
+import { formatCurrency } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
-import { FileText, Calendar, DollarSign, AlertTriangle, TrendingUp, ExternalLink, Package } from "lucide-react";
-import type { LeaseContract, LeasePayment } from "@/types/leasing";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import RoleAppSuggestion from "@/components/downloads/RoleAppSuggestion";
 import LeaseAgreementManager from "@/components/leasing/LeaseAgreementManager";
 
+const day = new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeZone: "Africa/Johannesburg" });
+const date = (value: string) => day.format(new Date(value.length === 10 ? value + "T12:00:00+02:00" : value));
+const label = (status: string) => status.replaceAll("_", " ");
+const panel = "rounded-2xl border border-border bg-card p-4 sm:p-5";
 
-const statusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
-  switch (status) {
-    case "active": case "renewed": return "default";
-    case "completed": return "secondary";
-    case "terminated": case "defaulted": return "destructive";
-    default: return "outline";
-  }
-};
+async function fetchLeases(userId: string) {
+  const [contracts, payments, applications] = await Promise.all([
+    supabase.from("lease_contracts").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+    supabase.from("lease_payments").select("*").eq("user_id", userId).order("due_date"),
+    supabase.from("lease_applications").select("id, asset_id, status, created_at, lease_duration_months, monthly_payment, rejection_reason")
+      .eq("user_id", userId).order("created_at", { ascending: false }),
+  ]);
+  if (contracts.error || payments.error || applications.error) throw contracts.error ?? payments.error ?? applications.error;
+  const records = [...contracts.data!, ...applications.data!];
+  const ids = [...new Set(records.map((row) => row.asset_id))];
+  const assets = ids.length ? await supabase.from("leaseable_assets").select("id, title").in("id", ids) : null;
+  if (assets?.error) throw assets.error;
+  return {
+    contracts: contracts.data!, payments: payments.data!, applications: applications.data!,
+    titles: new Map(assets?.data?.map((asset) => [asset.id, asset.title])),
+  };
+}
 
-const ConsumerLeases = () => {
+export default function ConsumerLeases() {
   const { user } = useAuth();
-  const [contracts, setContracts] = useState<(LeaseContract & { asset?: any })[]>([]);
-  const [payments, setPayments] = useState<LeasePayment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get("leaseTab") === "applications" ? "applications" : "leases");
+  const [paymentFilter, setPaymentFilter] = useState("due");
+  const query = useQuery({
+    queryKey: ["my-leases", user?.id], queryFn: () => fetchLeases(user!.id), enabled: !!user,
+  });
 
-  const fetchData = useCallback(async () => {
-    if (!user?.id) return;
-    setLoading(true);
-    const [contractsRes, paymentsRes] = await Promise.all([
-      supabase.from("lease_contracts").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
-      supabase.from("lease_payments").select("*").eq("user_id", user.id).order("due_date", { ascending: false }),
-    ]);
+  if (!user) return null;
+  if (query.isLoading) return <div className="space-y-4" aria-busy><Skeleton className="h-44 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></div>;
+  if (!query.data) return <div className={panel}><p role="alert">Your lease dashboard could not be loaded.</p><Button className="mt-3" variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>;
 
-    if (contractsRes.data) {
-      const assetIds = [...new Set(contractsRes.data.map((c: any) => c.asset_id))];
-      const assetsRes = assetIds.length ? await supabase.from("leaseable_assets").select("id, title, category, images").in("id", assetIds) : { data: [] };
-      const assetsMap = Object.fromEntries((assetsRes.data || []).map((a: any) => [a.id, a]));
-      setContracts(contractsRes.data.map((c: any) => ({ ...c, asset: assetsMap[c.asset_id] })));
-    }
-    if (paymentsRes.data) setPayments(paymentsRes.data as any);
-    setLoading(false);
-  }, [user?.id]);
+  const { contracts, payments, applications, titles } = query.data;
+  const active = contracts.filter((contract) => contract.status === "active" || contract.status === "renewed");
+  const outstanding = payments.filter((payment) => payment.status === "pending" || payment.status === "overdue");
+  const overdue = outstanding.filter((payment) => payment.status === "overdue");
+  const next = outstanding.find((payment) => payment.status === "pending");
+  const visiblePayments = paymentFilter === "due" ? outstanding : [...payments].reverse();
+  const contractById = new Map(contracts.map((contract) => [contract.id, contract]));
 
-  useEffect(() => { if (user?.id) fetchData(); }, [user?.id, fetchData]);
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
-        <Skeleton className="h-10 w-80" />
-        {Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-44 rounded-xl" />)}
+  return <div className="space-y-5">
+    <section className="rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-card to-card p-5 sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="type-title">My leases</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Track agreements, applications and scheduled payments.</p>
+        </div>
+        <Button variant="ghost" size="icon" aria-label="Refresh leases" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw aria-hidden /></Button>
       </div>
-    );
-  }
-
-  const activeContracts = contracts.filter(c => c.status === "active");
-  const upcomingPayments = payments.filter(p => p.status === "pending");
-  const totalMonthly = activeContracts.reduce((sum, c) => sum + c.monthly_payment, 0);
-
-  const statCards = [
-    { label: "Active Leases", value: activeContracts.length.toString(), icon: FileText, color: "text-primary", bg: "bg-primary/10" },
-    { label: "Monthly Total", value: `R${totalMonthly.toLocaleString()}`, icon: DollarSign, color: "text-emerald-600", bg: "bg-emerald-500/10" },
-    { label: "Upcoming Payments", value: upcomingPayments.length.toString(), icon: Calendar, color: "text-blue-600", bg: "bg-blue-500/10" },
-  ];
-
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {statCards.map((s) => (
-          <Card key={s.label} className="border-0 ring-1 ring-border">
-            <CardContent className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{s.label}</p>
-                  <p className="text-2xl font-black mt-1.5 tracking-tight">{s.value}</p>
-                </div>
-                <div className={`p-2.5 rounded-xl ${s.bg}`}><s.icon className={`h-5 w-5 ${s.color}`} /></div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Tabs defaultValue="active">
-        <TabsList className="rounded-xl">
-          <TabsTrigger value="active" className="rounded-lg">Active ({activeContracts.length})</TabsTrigger>
-          <TabsTrigger value="payments" className="rounded-lg">Payments ({payments.length})</TabsTrigger>
-          <TabsTrigger value="all" className="rounded-lg">All ({contracts.length})</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="active">
-          {activeContracts.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-16 text-center">
-                <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-muted mb-4"><Package className="h-8 w-8 text-muted-foreground" /></div>
-                <h3 className="font-semibold text-lg mb-1">No Active Leases</h3>
-                <p className="text-sm text-muted-foreground mb-4">You don't have any active leases yet.</p>
-                <Button variant="outline" className="rounded-xl" onClick={() => window.location.href = "/shop?type=lease"}>
-                  <ExternalLink className="h-4 w-4 mr-2" />Browse Leaseable Assets
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4">
-              {activeContracts.map(contract => {
-                const progress = contract.total_due > 0 ? (contract.total_paid / contract.total_due) * 100 : 0;
-                return (
-                  <Card key={contract.id} className="border-0 ring-1 ring-border overflow-hidden hover:shadow-md transition-all">
-                    <CardContent className="p-5">
-                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                        <div className="space-y-2">
-                          <h3 className="font-bold text-lg">{contract.asset?.title || "Asset"}</h3>
-                          <p className="text-xs font-mono text-muted-foreground">{contract.contract_number}</p>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <Badge variant={statusVariant(contract.status)} className="rounded-full capitalize">{contract.status}</Badge>
-                            <span className="text-xs text-muted-foreground">
-                              {new Date(contract.start_date).toLocaleDateString()} — {new Date(contract.end_date).toLocaleDateString()}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="text-right space-y-1">
-                          <p className="text-2xl font-black tracking-tight">
-                            R{contract.monthly_payment.toLocaleString()}
-                            <span className="text-sm font-normal text-muted-foreground">/mo</span>
-                          </p>
-                          {contract.next_payment_date && (
-                            <p className="text-xs text-muted-foreground">
-                              Next: <span className="font-medium text-foreground">{new Date(contract.next_payment_date).toLocaleDateString()}</span>
-                            </p>
-                          )}
-                          {contract.late_payments > 0 && (
-                            <Badge variant="destructive" className="rounded-full text-xs">
-                              <AlertTriangle className="h-3 w-3 mr-1" />{contract.late_payments} late
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-
-                      <Separator className="my-4" />
-
-                      <div>
-                        <div className="flex justify-between text-sm mb-2">
-                          <span className="text-muted-foreground">R{contract.total_paid.toLocaleString()} paid</span>
-                          <span className="font-medium">R{contract.total_due.toLocaleString()} total</span>
-                        </div>
-                        <Progress value={progress} className="h-2 [&>div]:bg-primary" />
-                        <p className="text-xs text-muted-foreground mt-1.5">{contract.payments_remaining} payments remaining</p>
-                      </div>
-
-                      <div className="mt-4 flex justify-end">
-                        <LeaseAgreementManager contract={contract as any} role="lessee" onChanged={fetchData} />
-                      </div>
-                    </CardContent>
-
-                  </Card>
-                );
-              })}
+      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div><dt className="text-sm text-muted-foreground">Active leases</dt><dd className="text-xl font-semibold">{active.length}</dd></div>
+        <div><dt className="text-sm text-muted-foreground">Monthly commitment</dt><dd className="text-xl font-semibold">{formatCurrency(active.reduce((sum, lease) => sum + lease.monthly_payment, 0))}</dd></div>
+        <div className="col-span-2 sm:col-span-1"><dt className="text-sm text-muted-foreground">Next scheduled payment</dt><dd className="text-xl font-semibold">{next ? formatCurrency(next.amount) : "None scheduled"}</dd>
+          {next && <p className="text-sm text-muted-foreground">{date(next.due_date)}</p>}</div>
+      </dl>
+      {overdue.length > 0 && <Button className="mt-4" variant="destructive" onClick={() => { setPaymentFilter("due"); setTab("payments"); }}>
+        <CalendarDays aria-hidden /> {overdue.length} overdue {overdue.length === 1 ? "payment" : "payments"}
+      </Button>}
+    </section>
+    {query.isRefetchError && <p role="alert" className="text-sm text-destructive">Refresh failed. The last loaded information is shown below.</p>}
+    <RoleAppSuggestion app="lease" />
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList className="h-auto flex-wrap justify-start">
+        <TabsTrigger value="leases">Agreements</TabsTrigger>
+        <TabsTrigger value="applications">Applications ({applications.length})</TabsTrigger>
+        <TabsTrigger value="payments">Payments</TabsTrigger>
+      </TabsList>
+      <TabsContent value="leases" className="space-y-3">
+        {!contracts.length && <div className={panel}><p>No lease agreements yet.</p><Button asChild variant="outline" className="mt-3"><Link to="/lease/marketplace">Browse leaseable assets <ArrowRight aria-hidden /></Link></Button></div>}
+        {contracts.map((contract) => {
+          const progress = contract.total_due > 0 ? Math.min(100, Math.max(0, 100 * contract.total_paid / contract.total_due)) : 0;
+          return <Card key={contract.id}><CardContent className="space-y-4 p-4 sm:p-5">
+            <div className="flex flex-wrap justify-between gap-2">
+              <div><h2 className="font-semibold">{titles.get(contract.asset_id) ?? "Leased asset"}</h2>
+                <p className="text-sm text-muted-foreground">{contract.contract_number} · {date(contract.start_date)} – {date(contract.end_date)}</p></div>
+              <Badge variant={contract.status === "defaulted" ? "destructive" : "secondary"} className="capitalize">{label(contract.status)}</Badge>
             </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="payments">
-          <Card className="border-0 ring-1 ring-border">
-            <CardContent className="p-0">
-              {payments.length === 0 ? (
-                <div className="text-center py-16">
-                  <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-muted mb-4"><DollarSign className="h-8 w-8 text-muted-foreground" /></div>
-                  <h3 className="font-semibold text-lg mb-1">No Payments</h3>
-                  <p className="text-sm text-muted-foreground">Your payment history will appear here.</p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader><TableRow>
-                    <TableHead>Due Date</TableHead><TableHead>Amount</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead><TableHead>Paid At</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {payments.map(payment => (
-                      <TableRow key={payment.id} className="hover:bg-muted/30">
-                        <TableCell className="text-sm">{new Date(payment.due_date).toLocaleDateString()}</TableCell>
-                        <TableCell className="font-mono">R{payment.amount.toLocaleString()}</TableCell>
-                        <TableCell><Badge variant="outline" className="rounded-full capitalize">{payment.payment_type}</Badge></TableCell>
-                        <TableCell>
-                          <Badge variant={payment.status === "paid" ? "default" : payment.status === "overdue" ? "destructive" : "secondary"} className="rounded-full capitalize">
-                            {payment.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{payment.paid_at ? new Date(payment.paid_at).toLocaleDateString() : "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="all">
-          <Card className="border-0 ring-1 ring-border">
-            <CardContent className="p-0">
-              {contracts.length === 0 ? (
-                <div className="text-center py-16"><p className="text-muted-foreground">No lease history.</p></div>
-              ) : (
-                <Table>
-                  <TableHeader><TableRow>
-                    <TableHead>Contract #</TableHead><TableHead>Asset</TableHead><TableHead>Status</TableHead><TableHead>Period</TableHead><TableHead>Total Paid</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {contracts.map(contract => (
-                      <TableRow key={contract.id} className="hover:bg-muted/30">
-                        <TableCell className="font-mono text-sm">{contract.contract_number}</TableCell>
-                        <TableCell className="font-medium">{contract.asset?.title || "Unknown"}</TableCell>
-                        <TableCell><Badge variant={statusVariant(contract.status)} className="rounded-full capitalize">{contract.status}</Badge></TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{new Date(contract.start_date).toLocaleDateString()} — {new Date(contract.end_date).toLocaleDateString()}</TableCell>
-                        <TableCell className="font-mono">R{contract.total_paid.toLocaleString()}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-};
-
-export default ConsumerLeases;
+            <div>
+              <p className="mb-2 text-sm">{formatCurrency(contract.total_paid)} paid of {formatCurrency(contract.total_due)}</p>
+              <Progress value={progress} aria-label="Lease payment progress" />
+              <p className="mt-2 text-sm text-muted-foreground">{formatCurrency(contract.monthly_payment)} monthly · {contract.payments_remaining} payments remaining</p>
+            </div>
+            <LeaseAgreementManager contract={contract} role="lessee" onChanged={() => void query.refetch()} />
+          </CardContent></Card>;
+        })}
+      </TabsContent>
+      <TabsContent value="applications" className="space-y-3">
+        {!applications.length && <div className={panel}><p>No lease applications yet.</p><Button asChild variant="outline" className="mt-3"><Link to="/lease/marketplace">Explore the marketplace</Link></Button></div>}
+        {applications.map((application) => <article key={application.id} className={panel}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-semibold"><FileText className="size-4" aria-hidden />{titles.get(application.asset_id) ?? "Lease application"}</h2>
+            <Badge variant={application.status === "rejected" ? "destructive" : "secondary"} className="capitalize">{label(application.status)}</Badge>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">Submitted {date(application.created_at)} · {application.lease_duration_months} months · {formatCurrency(application.monthly_payment)} monthly</p>
+          {application.status === "rejected" && application.rejection_reason && <p className="mt-2 text-sm">{application.rejection_reason}</p>}
+        </article>)}
+      </TabsContent>
+      <TabsContent value="payments" className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <Button aria-pressed={paymentFilter === "due"} variant={paymentFilter === "due" ? "default" : "outline"} onClick={() => setPaymentFilter("due")}>Due and overdue</Button>
+          <Button aria-pressed={paymentFilter === "all"} variant={paymentFilter === "all" ? "default" : "outline"} onClick={() => setPaymentFilter("all")}>All payments</Button>
+        </div>
+        {!visiblePayments.length && <p className={panel}>{paymentFilter === "due" ? "No payments due." : "No payment records yet."}</p>}
+        {visiblePayments.map((payment) => {
+          const contract = contractById.get(payment.contract_id);
+          return <article key={payment.id} className={panel}>
+            <div className="flex flex-wrap justify-between gap-2">
+              <h2 className="font-semibold">{(contract && titles.get(contract.asset_id)) ?? "Lease payment"}</h2>
+              <span className="font-semibold tabular-nums">{formatCurrency(payment.amount)}</span>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">Due {date(payment.due_date)}{payment.paid_at && ` · Paid ${date(payment.paid_at)}`}</p>
+            <div className="mt-2 flex gap-2">
+              <Badge className="capitalize" variant={payment.status === "overdue" ? "destructive" : "secondary"}>{label(payment.status)}</Badge>
+              <Badge className="capitalize" variant="outline">{label(payment.payment_type)}</Badge>
+            </div>
+          </article>;
+        })}
+      </TabsContent>
+    </Tabs>
+  </div>;
+}

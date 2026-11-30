@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Apple, Car, Check, Copy, Download, ShieldCheck, Smartphone, Store, Truck, LayoutDashboard } from "lucide-react";
+import { Apple, BriefcaseBusiness, Car, Check, Copy, Download, FileText, ShieldCheck, Sparkles, Smartphone, Store, Truck, LayoutDashboard } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import SEO from "@/components/SEO";
 import ShareAppsCard from "@/components/downloads/ShareAppsCard";
 import { useAuth } from "@/contexts/AuthContext";
-import { DOWNLOADABLE_APPS, type AppKey } from "@/config/appDownloads";
+import { type AppKey } from "@/config/appDownloads";
+import { usePublishedDownloadApps } from "@/hooks/usePublishedDownloadApps";
 import { isNative } from "@/lib/native";
 import { recalledReferralCode, rememberReferralCode } from "@/lib/referral";
 
@@ -17,6 +18,9 @@ const badges: Record<AppKey, ReactNode> = {
   orders: <Store className="h-3.5 w-3.5" />,
   logistics: <Truck className="h-3.5 w-3.5" />,
   merchant: <LayoutDashboard className="h-3.5 w-3.5" />,
+  provider: <BriefcaseBusiness className="h-3.5 w-3.5" />,
+  lease: <FileText className="h-3.5 w-3.5" />,
+  xixlv: <Sparkles className="h-3.5 w-3.5" />,
 };
 
 /**
@@ -31,6 +35,11 @@ export default function DownloadsPage() {
   const [inviteCode, setInviteCode] = useState("");
   const [copied, setCopied] = useState(false);
   const native = isNative();
+  const catalog = usePublishedDownloadApps();
+  const featuredApp = catalog.find((app) => app.key === params.get("app"));
+  const apps = featuredApp
+    ? [featuredApp, ...catalog.filter((app) => app.key !== featuredApp.key)]
+    : catalog;
 
   useEffect(() => {
     rememberReferralCode(params.get("ref"));
@@ -51,7 +60,7 @@ export default function DownloadsPage() {
     <>
       <SEO
         title="Download the 1145 apps"
-        description="Download 1145, 1145 Driver, 1145 POS, 1145 Fulfilment and 1145 Merchant for Android, or join the iPhone beta on TestFlight."
+        description="Download 1145, 1145 Driver, 1145 POS, 1145 Fulfilment, 1145 Merchant, 1145 Provider, 1145 Lease and XIXLV for Android, or join the iPhone beta on TestFlight."
       />
       <div className="container mx-auto max-w-4xl space-y-6 px-4 py-8">
         <header className="space-y-2">
@@ -82,8 +91,8 @@ export default function DownloadsPage() {
 
         {!native && (
           <div className="grid gap-4 md:grid-cols-2">
-            {DOWNLOADABLE_APPS.map((app) => (
-              <Card key={app.key} className="flex flex-col">
+            {apps.map((app) => (
+              <Card key={app.key} className={`flex flex-col ${app === featuredApp ? "border-primary" : ""}`}>
                 <CardHeader className="space-y-3">
                   <div className="relative h-14 w-14">
                     <img src="/logo-mark-96.png" srcSet="/logo-mark-96.png 1x, /logo-mark-192.png 2x" alt="" width={56} height={56} className="h-14 w-14" />
@@ -97,13 +106,18 @@ export default function DownloadsPage() {
                   <p className="text-sm text-muted-foreground">{app.description}</p>
                 </CardHeader>
                 <CardContent className="mt-auto space-y-2">
-                  {app.apkUrl && (
+                  {app.apkUrl ? (
                     <Button asChild className="w-full">
                       <a href={app.apkUrl} download>
                         <Download className="mr-2 h-4 w-4" /> Android (APK)
                       </a>
                     </Button>
+                  ) : (
+                    <Button variant="outline" className="w-full" disabled>
+                      <Download className="mr-2 h-4 w-4" /> Android: coming soon
+                    </Button>
                   )}
+                  {"requiresReinstall" in app && app.requiresReinstall && <p className="text-sm text-muted-foreground">This release requires a fresh install if you have the previous APK.</p>}
                   {app.testFlightUrl ? (
                     <Button asChild variant="outline" className="w-full">
                       <a href={app.testFlightUrl} target="_blank" rel="noopener noreferrer">

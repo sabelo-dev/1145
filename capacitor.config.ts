@@ -168,7 +168,27 @@ const xixlvConfig: CapacitorConfig = {
   },
 };
 
+const providerConfig: CapacitorConfig = {
+  appId: 'io.lifestyle1145.provider',
+  appName: '1145 Provider',
+  webDir: 'dist-provider',
+  backgroundColor: '#04070f',
+  includePlugins: xixlvConfig.includePlugins,
+  android: { path: 'android-provider', allowMixedContent: false },
+  plugins: xixlvConfig.plugins,
+};
+
+const leaseConfig: CapacitorConfig = {
+  ...providerConfig,
+  appId: 'io.lifestyle1145.lease',
+  appName: '1145 Lease',
+  webDir: 'dist-lease',
+  android: { path: 'android-lease', allowMixedContent: false },
+};
+
 const apps: Record<string, CapacitorConfig> = {
+  lease: leaseConfig,
+  provider: providerConfig,
   driver: driverConfig,
   orders: ordersConfig,
   logistics: logisticsConfig,

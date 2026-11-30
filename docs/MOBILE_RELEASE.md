@@ -202,9 +202,16 @@ outside the store); only the share link shows.
    | `1145-orders.apk` | `android-orders/app/build/outputs/apk/release/app-release.apk` |
    | `1145-logistics.apk` | `android-logistics/app/build/outputs/apk/release/app-release.apk` |
    | `1145-merchant.apk` | `android-merchant/app/build/outputs/apk/release/app-release.apk` |
+   | `1145-provider.apk` | `android-provider/app/build/outputs/apk/release/app-release.apk` |
+   | `1145-lease.apk` | `android-lease/app/build/outputs/apk/release/app-release.apk` |
+   | `xixlv.apk` | `android-xixlv/app/build/outputs/apk/release/app-release.apk` |
 
-   **Then** tell the installed apps about it (after the APKs, so no phone is
-   sent to a file that is not there yet):
+   Use `npm run provider:sync`, `npm run lease:sync` or `npm run xixlv:sync` before assembling
+   each release. Each project uses its own `keystore.properties` and signing key.
+   For these three apps, the public manifest enables the Android link on the downloads page.
+   Publish a manifest entry only after verifying that the corresponding signed APK is public.
+
+   Publish the version manifest after the APKs are available:
    ```bash
    npm run android:manifest -- --notes driver="Faster loading"   # add --required driver to force it
    ```
@@ -216,10 +223,12 @@ outside the store); only the share link shows.
    sign-in and data. With `--required`, older installs show a dialog that
    cannot be dismissed until they update; use it for breaking changes only.
 
-   An in-place update only works when the new APK is signed with the same
-   keystore as the installed one. A phone that shows "App not installed" has
-   a copy signed with another key (for example a debug build): uninstall it
-   once, and later updates install over it.
+   An in-place update requires the same signing certificate as the existing APK.
+   If the historical signing key is unavailable, keep the existing APK and its
+   update entry. Publish the new build under a versioned filename and add an entry
+   under `downloads.<app>` in the manifest with `file`, `versionCode`, `versionName`
+   and `requiresReinstall: true`. The downloads page will show the latest build
+   with a fresh-install notice.
 
    Play and App Store copies update through their stores. If the apps go on
    Play with Play App Signing, those installs cannot take the website APK, so

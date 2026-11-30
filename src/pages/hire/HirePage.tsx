@@ -158,7 +158,7 @@ const HirePage: React.FC = () => {
             {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           {filtered && <Button variant="ghost" className="h-11 rounded-full" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>}
-          <Link to="/hire/orders" className="link-arrow ml-auto min-h-[44px] text-foreground">My service orders <ArrowRight aria-hidden /></Link>
+          <Link to="/hire/orders" className="link-arrow ml-auto min-h-[44px] text-foreground">My bookings and orders <ArrowRight aria-hidden /></Link>
         </div>
 
         <h2 id="services-results" className="type-title mb-4" aria-live="polite">

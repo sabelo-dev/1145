@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { isNative, openExternal } from "@/lib/native";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   adminOpenOrder, customerOrderAction, fetchOrderEvents, fetchOrderFiles, fetchOrderMessages, fetchOrderReview, fetchServiceOrder,
@@ -159,7 +160,11 @@ const ServiceOrderPage: React.FC = () => {
   const revisionsLeft = order.revisions_included - order.revisions_used;
   const disputable = ["awaiting_brief", "new", "in_progress", "waiting_for_customer", "delivered", "revision_requested"].includes(order.state);
   const download = async (file: ServiceOrderFile) => {
-    try { window.open(await getOrderFileUrl(file), "_blank", "noopener"); }
+    try {
+      const url = await getOrderFileUrl(file);
+      if (isNative()) await openExternal(url);
+      else window.open(url, "_blank", "noopener");
+    }
     catch (error) { toast.error(error instanceof Error ? error.message : "Couldn't open that file"); }
   };
 

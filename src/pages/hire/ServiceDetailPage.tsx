@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BadgeCheck, Briefcase, Clock, Loader2, MapPin, RefreshCcw, Star } from "lucide-react";
+import { ListingAppointments } from "@/components/hire/ServiceAppointments";
 import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -97,6 +98,7 @@ const ServiceDetailPage: React.FC = () => {
 
           {listing.image_url && <img src={listing.image_url} alt="" className="mt-6 aspect-[16/9] w-full rounded-2xl bg-surface-muted object-cover" />}
 
+          <ListingAppointments key={listing.id} listing={listing} ownListing={ownListing} />
           <section className="mt-8" aria-labelledby="about-service">
             <h2 id="about-service" className="type-title">About this service</h2>
             <p className="mt-3 whitespace-pre-line text-foreground">{listing.description}</p>

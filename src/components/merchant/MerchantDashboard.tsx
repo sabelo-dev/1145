@@ -85,7 +85,6 @@ const MerchantAdCredits = lazyWithRetry(() => import("./dashboard/MerchantAdCred
 const MerchantSubscriptionPayments = lazyWithRetry(() => import("./dashboard/MerchantSubscriptionPayments"));
 const MerchantApiAccess = lazyWithRetry(() => import("./dashboard/MerchantApiAccess"));
 const MerchantCustomDomain = lazyWithRetry(() => import("./dashboard/MerchantCustomDomain"));
-const MerchantLeases = lazyWithRetry(() => import("./dashboard/MerchantLeases"));
 const MerchantLodging = lazyWithRetry(() => import("./dashboard/MerchantLodging"));
 const MerchantRideAnalytics = lazyWithRetry(() => import("./dashboard/MerchantRideAnalytics"));
 const MerchantOrderConsole = lazyWithRetry(() => import("./dashboard/MerchantOrderConsole"));
@@ -173,7 +172,6 @@ const MerchantDashboard = () => {
     { id: "api-access", title: "API Access", icon: Key },
     { id: "custom-domain", title: "Custom Domain", icon: Globe },
     { id: "messages", title: "Messages", icon: MessageSquare },
-    { id: "leasing", title: "Leasing", icon: Package },
     { id: "lodging", title: "Lodging / Stays", icon: Building2 },
     { id: "delivery-analytics", title: "Delivery Analytics", icon: Truck },
     { id: "settings", title: "Settings", icon: Settings },
@@ -447,9 +445,6 @@ const MerchantDashboardContent: React.FC<MerchantDashboardContentProps> = ({
             </TabsContent>
             <TabsContent value="support" className="mt-0">
               <MerchantSupport />
-            </TabsContent>
-            <TabsContent value="leasing" className="mt-0">
-              <MerchantLeases />
             </TabsContent>
             <TabsContent value="lodging" className="mt-0">
               <MerchantLodging />

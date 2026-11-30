@@ -1,4 +1,5 @@
 
+import { roleLabels } from "@/lib/workspaceRoles";
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,7 +41,7 @@ interface Address {
 }
 
 const AccountPage: React.FC = () => {
-  const { user, isMerchant, isDriver, refreshUserProfile } = useAuth();
+  const { user, isMerchant, isDriver, roles, teamWorkspaces, refreshUserProfile } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("profile");
   const [loading, setLoading] = useState(false);
@@ -382,9 +383,13 @@ const AccountPage: React.FC = () => {
                 </div>
                 <CardTitle>{user.name || user.email}</CardTitle>
                 <CardDescription>
-                  <Badge variant={user.role === 'merchant' ? 'default' : 'secondary'}>
-                    {user.role === 'merchant' ? 'Merchant' : 'Consumer'}
-                  </Badge>
+                  <div className="flex flex-wrap gap-2">
+                    {[...new Set([user.role, ...roles])].map((role) => <Badge key={role} variant="secondary">{roleLabels[role]}</Badge>)}
+                    {teamWorkspaces.includes("pos") && <Badge variant="outline">1145 POS</Badge>}
+                    {teamWorkspaces.includes("fulfilment_staff") && <Badge variant="outline">Fulfilment staff</Badge>}
+                    {teamWorkspaces.includes("fulfilment_client") && <Badge variant="outline">Fulfilment client</Badge>}
+                    {teamWorkspaces.includes("xixlv_staff") && <Badge variant="outline">XIXLV Workspace</Badge>}
+                  </div>
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -454,7 +459,7 @@ const AccountPage: React.FC = () => {
                       </div>
                     </div>
                     
-                    {user.role === 'consumer' && (
+                    {user.role !== 'admin' && (
                       <div className="space-y-4">
                         {!isMerchant && (
                           <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">

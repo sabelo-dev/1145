@@ -311,3 +311,51 @@ export async function adminSaveCategory(category: { id?: string; name: string; s
     : await db.from("service_categories").insert({ name: category.name, slug: makeSlug(category.name), sort_order: category.sort_order, is_active: category.is_active });
   if (error) throw new Error(error.message);
 }
+
+export interface ServiceSlot {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+export interface ServiceScheduleEntry extends Omit<ServiceSlot, "id"> {
+  slot_id: string;
+  listing_id: string;
+  title: string;
+  slug: string;
+  booking_id: string | null;
+  thread_id: string | null;
+  status: "available" | "booked" | "cancelled" | "past";
+}
+
+export interface ServiceInquiry {
+  id: string;
+  listing_id: string;
+  title: string;
+  updated_at: string;
+  awaiting_provider: boolean;
+}
+
+export interface ServiceInquiryMessage {
+  id: number;
+  from_provider: boolean;
+  body: string;
+  created_at: string;
+}
+
+export const fetchAvailableServiceSlots = (listingId: string, day: string | null) =>
+  rpc<ServiceSlot[]>("service_available_slots", { p_listing: listingId, p_day: day });
+export const fetchServiceSchedule = (provider: boolean) =>
+  rpc<ServiceScheduleEntry[]>("service_schedule", { p_provider: provider });
+export const publishServiceSlot = (listingId: string, start: string, end: string) =>
+  rpc<string>("service_publish_slot", { p_listing: listingId, p_start: start, p_end: end });
+export const bookServiceSlot = (slotId: string) =>
+  rpc<string>("service_book_slot", { p_slot: slotId });
+export const cancelServiceSlot = (slotId: string, bookingId: string | null) =>
+  rpc("service_change_slot", { p_slot: slotId, p_booking: bookingId });
+export const fetchServiceInbox = (provider: boolean, focus: string | null) =>
+  rpc<ServiceInquiry[]>("service_inbox", { p_provider: provider, p_focus: focus });
+export const readServiceInquiry = (thread: string, before: number | null = null) =>
+  rpc<ServiceInquiryMessage[]>("service_read_inquiry", { p_thread: thread, p_before: before });
+export const sendServiceInquiry = (listingId: string | null, threadId: string | null, body: string) =>
+  rpc<string>("service_send_inquiry", { p_listing: listingId, p_thread: threadId, p_body: body });

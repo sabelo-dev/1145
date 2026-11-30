@@ -20,6 +20,7 @@ import { PageLoader } from "@/components/ui/page-loader";
 import { useCustomDomainResolver } from "@/hooks/useCustomDomainResolver";
 
 // Eagerly loaded (critical path)
+import RoleAppSuggestion from "@/components/downloads/RoleAppSuggestion";
 import Layout from "@/components/layout/Layout";
 import PasswordChangeGate from "@/components/auth/PasswordChangeGate";
 import AppInviteClaim from "@/components/downloads/AppInviteClaim";
@@ -126,6 +127,7 @@ const UCoinWalletPage = lazyWithRetry(() => import("@/pages/UCoinWalletPage"));
 
 const InstallPage = lazyWithRetry(() => import("@/pages/InstallPage"));
 const DownloadsPage = lazyWithRetry(() => import("@/pages/DownloadsPage"));
+const LeaseDashboardPage = lazyWithRetry(() => import("@/pages/LeaseDashboardPage"));
 const LeaseApplyPage = lazyWithRetry(() => import("@/pages/LeaseApplyPage"));
 const LeaseMarketplacePage = lazyWithRetry(() => import("@/pages/LeaseMarketplacePage"));
 const AssetOwnerDashboard = lazyWithRetry(() => import("@/pages/AssetOwnerDashboard"));
@@ -227,6 +229,7 @@ function AppRouter() {
           <Route path="dashboard" element={
             <ProtectedRoute requireAuth requireVerified>
               <RoleDashboardRedirect>
+                <div className="page-container"><RoleAppSuggestion app="logistics" /></div>
                 <ConsumerDashboard />
               </RoleDashboardRedirect>
             </ProtectedRoute>
@@ -256,6 +259,9 @@ function AppRouter() {
             </ProtectedRoute>
           } />
           <Route path="lease/marketplace" element={<LeaseMarketplacePage />} />
+          <Route path="lease/dashboard" element={
+            <ProtectedRoute requireAuth><LeaseDashboardPage /></ProtectedRoute>
+          } />
           <Route path="lease/my-assets" element={
             <ProtectedRoute requireAuth requireVerified>
               <AssetOwnerDashboard />
@@ -388,14 +394,16 @@ function AppRouter() {
         <Route path="merchant/register" element={<MerchantRegisterPage />} />
         <Route path="merchant/onboarding" element={
           <ProtectedRoute requireAuth>
+            <div className="page-container"><RoleAppSuggestion app="merchant" /></div>
             <MerchantOnboardingPage />
           </ProtectedRoute>
         } />
         {/* The "1145 POS" app: signs people in itself and checks store access in the database. */}
-        <Route path="merchant/console" element={<MerchantConsolePage />} />
+        <Route path="merchant/console" element={<><div className="page-container"><RoleAppSuggestion app="orders" /></div><MerchantConsolePage /></>} />
         <Route path="merchant/dashboard" element={
           <ProtectedRoute requireAuth requireMerchant>
             <RoleOnboardingGate role="merchant">
+              <div className="page-container"><RoleAppSuggestion app="merchant" /></div>
               <MerchantDashboardPage />
             </RoleOnboardingGate>
           </ProtectedRoute>
@@ -410,12 +418,14 @@ function AppRouter() {
         <Route path="driver/register" element={<DriverRegisterPage />} />
         <Route path="driver/onboarding" element={
           <ProtectedRoute requireAuth requireVerified>
+            <div className="page-container"><RoleAppSuggestion app="driver" /></div>
             <DriverOnboardingPage />
           </ProtectedRoute>
         } />
         <Route path="driver/dashboard" element={
           <ProtectedRoute requireAuth requireDriver>
             <RoleOnboardingGate role="driver">
+              <div className="page-container"><RoleAppSuggestion app="driver" /></div>
               <DriverDashboardPage />
             </RoleOnboardingGate>
           </ProtectedRoute>

@@ -1,5 +1,5 @@
 
-export type AppRole = 'consumer' | 'merchant' | 'admin' | 'driver' | 'influencer' | 'restaurateur' | 'passenger' | 'fleet_manager' | 'service_provider';
+export type AppRole = 'consumer' | 'merchant' | 'admin' | 'driver' | 'influencer' | 'restaurateur' | 'passenger' | 'fleet_manager' | 'service_provider' | 'lease_owner' | 'lessee';
 
 export interface User {
   id: string;

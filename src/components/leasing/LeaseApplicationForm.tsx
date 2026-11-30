@@ -29,11 +29,12 @@ interface LeaseApplicationFormProps {
   asset: LeaseAsset;
   productName: string;
   productImage?: string;
+  successPath?: string;
 }
 
-const LeaseApplicationForm: React.FC<LeaseApplicationFormProps> = ({ asset, productName, productImage }) => {
+const LeaseApplicationForm: React.FC<LeaseApplicationFormProps> = ({ asset, productName, productImage, successPath = "/dashboard" }) => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [creditScore, setCreditScore] = useState<CreditScore | null>(null);
@@ -72,7 +73,8 @@ const LeaseApplicationForm: React.FC<LeaseApplicationFormProps> = ({ asset, prod
       });
       if (error) throw error;
       toast({ title: "Application submitted!", description: "Your lease application is under review." });
-      navigate("/dashboard");
+      void refreshUserProfile();
+      navigate(successPath);
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } finally { setLoading(false); }

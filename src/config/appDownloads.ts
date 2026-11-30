@@ -3,7 +3,7 @@
 // iOS installs go through TestFlight, because Apple does not allow installing
 // apps straight from a website. An app without a link shows "Coming soon".
 
-export type AppKey = "app" | "driver" | "orders" | "logistics" | "merchant";
+export type AppKey = "app" | "driver" | "orders" | "logistics" | "merchant" | "provider" | "lease" | "xixlv";
 
 export interface DownloadableApp {
   key: AppKey;
@@ -54,6 +54,27 @@ export const DOWNLOADABLE_APPS: DownloadableApp[] = [
     description: "For merchants: run your store from your phone, with products, orders, payouts, your team and the till.",
     apkUrl: `${APK_BASE}/1145-merchant.apk`,
     testFlightUrl: null,
+  },
+  {
+    key: "provider",
+    name: "1145 Provider",
+    description: "For service providers: publish appointment slots, manage bookings and orders, and reply to client inquiries.",
+    apkUrl: env(import.meta.env.VITE_PROVIDER_APK_URL),
+    testFlightUrl: null,
+  },
+  {
+    key: "lease",
+    name: "1145 Lease",
+    description: "Browse leaseable assets, track applications and agreements, and manage your asset portfolio.",
+    apkUrl: env(import.meta.env.VITE_LEASE_APK_URL),
+    testFlightUrl: null,
+  },
+  {
+    key: "xixlv",
+    name: "XIXLV",
+    description: "Discover the XIXLV catalogue, save favourites and take on daily challenges.",
+    apkUrl: env(import.meta.env.VITE_XIXLV_APK_URL),
+    testFlightUrl: env(import.meta.env.VITE_XIXLV_TESTFLIGHT_URL),
   },
 ];
 

@@ -1,17 +1,17 @@
-// Android release versions for the three apps (MOBILE_RELEASE.md §10).
+// Android release versions for the app suite (MOBILE_RELEASE.md §10).
 //
-//   node scripts/android-versions.mjs bump <app|driver|orders|logistics|merchant> [versionName]
+//   node scripts/android-versions.mjs bump <app-key> [versionName]
 //     +1 versionCode (Android only installs an update over the old app when it
 //     is higher) and sets versionName (default: next patch, 1.0.2 -> 1.0.3).
 //
-//   node scripts/android-versions.mjs manifest [--required <app>] [--notes <app>="..."]
+//   node scripts/android-versions.mjs manifest [--app <app>] [--required <app>] [--notes <app>="..."]
 //     Writes release/versions.json from the build.gradle versions, merged into
 //     the published file so other apps keep their settings. Upload it to the
 //     app-downloads bucket together with the APKs; the apps read it to offer
 //     the update. --required makes every older install update before use.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const GRADLE = { app: "android/app/build.gradle", driver: "android-driver/app/build.gradle", orders: "android-orders/app/build.gradle", logistics: "android-logistics/app/build.gradle", merchant: "android-merchant/app/build.gradle" };
+const GRADLE = { app: "android/app/build.gradle", driver: "android-driver/app/build.gradle", orders: "android-orders/app/build.gradle", logistics: "android-logistics/app/build.gradle", merchant: "android-merchant/app/build.gradle", provider: "android-provider/app/build.gradle", lease: "android-lease/app/build.gradle", xixlv: "android-xixlv/app/build.gradle" };
 const BASE = process.env.VITE_APP_DOWNLOADS_URL || "https://hipomusjocacncjsvgfa.supabase.co/storage/v1/object/public/app-downloads";
 
 const fail = (message) => { console.error(message); process.exit(1); };
@@ -45,9 +45,11 @@ if (command === "bump") {
   console.log(`${key}: ${versionName} (${versionCode}) -> ${name} (${versionCode + 1})`);
 } else if (command === "manifest") {
   const required = new Set();
+  const selected = new Set();
   const notes = {};
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--required") required.add(appArg(args[++i]));
+    else if (args[i] === "--app") selected.add(appArg(args[++i]));
     else if (args[i] === "--notes") {
       const [key, ...text] = (args[++i] ?? "").split("=");
       notes[appArg(key)] = text.join("=");
@@ -60,8 +62,8 @@ if (command === "bump") {
     if (res.ok) published = await res.json();
   } catch { /* first release: nothing published yet */ }
 
-  const manifest = {};
-  for (const key of Object.keys(GRADLE)) {
+  const manifest = { ...published };
+  for (const key of selected.size ? selected : Object.keys(GRADLE)) {
     const { versionCode, versionName } = readVersion(key);
     const before = published[key] ?? {};
     // Notes describe one release, so they are dropped when the version changes.
@@ -78,5 +80,5 @@ if (command === "bump") {
   console.log(JSON.stringify(manifest, null, 2));
   console.log("Wrote release/versions.json. Upload it to the app-downloads bucket with the APKs.");
 } else {
-  fail("Usage: android-versions.mjs bump <app|driver|orders> [versionName] | manifest [--required <app>] [--notes <app>=\"...\"]");
+  fail("Usage: android-versions.mjs bump <app-key> [versionName] | manifest [--app <app>] [--required <app>] [--notes <app>=\"...\"]");
 }

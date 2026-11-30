@@ -851,6 +851,16 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
       // Validate form data
       const validatedData = productSchema.parse(formData);
 
+      const leaseListing = validatedData.listingType !== "sale";
+      let leaseProviderId: string | undefined;
+      if (leaseListing) {
+        const { data: provider, error } = await supabase.from("asset_providers").select("id")
+          .eq("user_id", user!.id).eq("status", "approved").order("created_at").order("id").limit(1).maybeSingle();
+        if (error) throw error;
+        if (!provider) throw new Error("An approved lease-owner profile is required for lease listings. Register from the Asset Owner dashboard.");
+        leaseProviderId = provider.id;
+      }
+
       // Get merchant's store and info
       const { data: merchantData, error: merchantError } = await supabase
         .from('merchants')
@@ -918,8 +928,8 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
         if (productError) throw productError;
 
         // Create leaseable asset if listing type includes lease
-        if (['lease', 'both', 'lease_to_own'].includes(validatedData.listingType || 'sale')) {
-          await supabase.from('leaseable_assets').insert({
+        if (leaseProviderId) {
+          const { error: leaseError } = await supabase.from('leaseable_assets').insert({
             product_id: newProduct.id,
             title: validatedData.name,
             description: validatedData.description,
@@ -937,8 +947,13 @@ const ProductFormModal: React.FC<ProductFormModalProps> = ({
             terms_and_conditions: leaseParams.termsAndConditions,
             purchase_price: validatedData.price,
             is_purchasable: validatedData.listingType === 'both',
-            provider_id: merchantData.id,
+            provider_id: leaseProviderId,
           });
+          if (leaseError) {
+            const { error: cleanupError } = await supabase.from("products").delete().eq("id", newProduct.id);
+            if (cleanupError) throw new Error("Lease setup failed. The product is still pending. Remove it before retrying.");
+            throw leaseError;
+          }
         }
 
         // Upload images, save variations, and handle downloadable files

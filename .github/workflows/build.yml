@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [driver, logistics, merchant, orders, xixlv]
+        app: [driver, logistics, merchant, orders, xixlv, provider, lease]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

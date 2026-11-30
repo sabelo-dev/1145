@@ -88,7 +88,7 @@ const ConsumerDashboard: React.FC = () => {
     );
   }
 
-  if (!user || user.role !== 'consumer') {
+  if (!user) {
     return <Navigate to="/" replace />;
   }
 

@@ -1,7 +1,8 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Briefcase } from "lucide-react";
+import { ServiceCalendar, ServiceInbox } from "@/components/hire/ServiceAppointments";
 import SEO from "@/components/SEO";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,19 +30,26 @@ export const ServiceOrderRow: React.FC<{ order: ServiceOrder; amountMinor: numbe
 
 const ServiceOrdersPage: React.FC = () => {
   const { user } = useAuth();
+  const [params] = useSearchParams();
   const { data: orders, isLoading, isError } = useQuery({
     queryKey: ["my-service-orders", user?.id], queryFn: () => fetchMyServiceOrders(user!.id), enabled: !!user, staleTime: 0,
   });
 
   return (
     <div className="min-h-screen bg-background">
-      <SEO title="My service orders | 1145" noindex />
+      <SEO title="My services | 1145" noindex />
       <div className="page-container max-w-3xl py-8 md:py-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="type-headline">My service orders</h1>
+          <h1 className="type-headline">My services</h1>
           <Link to="/hire/provider" className="link-arrow text-text-secondary">Selling a service? Provider dashboard <ArrowRight aria-hidden /></Link>
         </div>
 
+        <div className="mt-6 flex flex-col gap-4">
+          <div className={params.has("thread") ? "order-first" : "order-last"}><ServiceInbox /></div>
+          <ServiceCalendar />
+        </div>
+
+        <h2 className="type-title mt-8">Orders</h2>
         {isLoading ? (
           <div className="mt-8 space-y-3" aria-hidden>{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
         ) : isError ? (

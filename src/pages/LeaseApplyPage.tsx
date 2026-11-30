@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 
-const LeaseApplyPage: React.FC = () => {
+const LeaseApplyPage: React.FC<{ successPath?: string }> = ({ successPath }) => {
   const { assetId } = useParams<{ assetId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -53,7 +53,7 @@ const LeaseApplyPage: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 py-12 text-center">
         <h1 className="text-2xl font-bold mb-4">Asset Not Found</h1>
         <p className="text-muted-foreground mb-6">The lease asset you're looking for doesn't exist.</p>
-        <Button onClick={() => navigate("/shop")}>Browse Products</Button>
+        <Button onClick={() => navigate("/lease/marketplace")}>Browse Leaseable Assets</Button>
       </div>
     );
   }
@@ -68,7 +68,7 @@ const LeaseApplyPage: React.FC = () => {
           <ArrowLeft className="h-4 w-4 mr-2" /> Back
         </Button>
       </div>
-      <LeaseApplicationForm asset={asset} productName={productName} productImage={productImage} />
+      <LeaseApplicationForm asset={asset} productName={productName} productImage={productImage} successPath={successPath} />
     </div>
   );
 };

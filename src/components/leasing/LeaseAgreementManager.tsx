@@ -7,6 +7,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { FileText, Upload, Download, Wand2, Loader2, CheckCircle2 } from "lucide-react";
+import { isNative, openExternal } from "@/lib/native";
 import { jsPDF } from "jspdf";
 
 const BUCKET = "lease-agreements";
@@ -49,7 +50,8 @@ const openSigned = async (path: string, download = false) => {
     .from(BUCKET)
     .createSignedUrl(path, 60 * 10, download ? { download: true } : undefined);
   if (error || !data?.signedUrl) throw error ?? new Error("Failed to sign URL");
-  window.open(data.signedUrl, "_blank", "noopener");
+  if (isNative()) await openExternal(data.signedUrl);
+  else window.open(data.signedUrl, "_blank", "noopener");
 };
 
 const LeaseAgreementManager: React.FC<Props> = ({ contract, role, onChanged }) => {

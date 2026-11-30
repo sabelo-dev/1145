@@ -10365,6 +10365,7 @@ export type Database = {
     Views: {
     }
     Functions: {
+      my_app_workspaces: { Args: Record<PropertyKey, never>; Returns: string[] }
       accept_ucoin_bid: { Args: { p_bid_id: string }; Returns: Json }
       apply_zone_fine: { Args: { p_violation_id: string }; Returns: number }
       award_ucoin: {
@@ -10767,6 +10768,8 @@ export type Database = {
         | "passenger"
         | "fleet_manager"
         | "service_provider"
+        | "lease_owner"
+        | "lessee"
       kyc_level: "none" | "basic" | "enhanced"
       ledger_direction: "credit" | "debit"
       ledger_type:
@@ -10920,6 +10923,8 @@ export const Constants = {
         "passenger",
         "fleet_manager",
         "service_provider",
+        "lease_owner",
+        "lessee",
       ],
       kyc_level: ["none", "basic", "enhanced"],
       ledger_direction: ["credit", "debit"],

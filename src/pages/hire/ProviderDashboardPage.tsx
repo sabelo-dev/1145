@@ -1,12 +1,14 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { toast } from "sonner";
+import RoleAppSuggestion from "@/components/downloads/RoleAppSuggestion";
 import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ServiceCalendar, ServiceInbox } from "@/components/hire/ServiceAppointments";
 import ListingEditor from "@/components/hire/ListingEditor";
 import ProviderProfileForm from "@/components/hire/ProviderProfileForm";
 import { ServiceOrderRow } from "@/pages/hire/ServiceOrdersPage";
@@ -44,8 +46,9 @@ const ORDER_GROUPS: { title: string; states: ServiceOrderState[] }[] = [
 const LISTING_KEYS = ["provider-listings", "service-listings", "service-listing"];
 
 const ProviderDashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
   const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
   const [editing, setEditing] = useState<ServiceListing | "new" | null>(null);
   const [filter, setFilter] = useState<ServiceOrderState | "">("");
 
@@ -74,7 +77,7 @@ const ProviderDashboardPage: React.FC = () => {
 
   const saveProfile = async (details: ProviderProfileInput, contactDetails: ProviderPrivateInput) => {
     await saveProviderProfile(user.id, profile?.id ?? null, details, contactDetails);
-    await Promise.all([refresh("provider-profile"), refresh("provider-private")]);
+    await Promise.all([refresh("provider-profile"), refresh("provider-private"), ...(!profile ? [refreshUserProfile()] : [])]);
   };
 
   // First visit: only the profile form.
@@ -94,6 +97,8 @@ const ProviderDashboardPage: React.FC = () => {
 
   const status = profile.onboarding_status;
   const approved = status === "approved";
+  const requestedTab = params.get("tab");
+  const activeTab = ["orders", "calendar", "inbox", "listings", "earnings", "profile"].find((tab) => tab === requestedTab) ?? (approved ? "orders" : "profile");
   const canSubmitProfile = status === "draft" || status === "changes_requested";
   const owed = (payments ?? []).filter((p) => p.payout_status === "pending").reduce((sum, p) => sum + p.provider_net_minor - p.refunded_amount_minor, 0);
   const paidOut = (payments ?? []).filter((p) => p.payout_status === "paid").reduce((sum, p) => sum + p.provider_net_minor - p.refunded_amount_minor, 0);
@@ -109,6 +114,8 @@ const ProviderDashboardPage: React.FC = () => {
         <h1 className="type-headline mt-2">{profile.display_name}</h1>
         <p className="mt-3 inline-flex rounded-full bg-surface-selected px-3 py-1 text-sm font-semibold text-brand">{PROVIDER_STATUS_LABEL[status]}</p>
 
+        <RoleAppSuggestion app="provider" hasProviderProfile />
+
         {!approved && (
           <div role="status" className="mt-5 rounded-2xl bg-surface-muted p-4 text-sm text-foreground">
             <p>{STATUS_NOTE[status]}</p>
@@ -119,13 +126,27 @@ const ProviderDashboardPage: React.FC = () => {
           </div>
         )}
 
-        <Tabs defaultValue={approved ? "orders" : "profile"} className="mt-8">
-          <TabsList>
+        <Tabs value={activeTab} onValueChange={(tab) => {
+          const next = new URLSearchParams(params);
+          next.set("tab", tab);
+          if (tab !== "inbox") next.delete("thread");
+          setParams(next);
+        }} className="mt-8">
+          <TabsList className="h-auto flex-wrap justify-start gap-y-1">
             <TabsTrigger value="orders">Orders{needsYou ? ` (${needsYou})` : ""}</TabsTrigger>
+            <TabsTrigger value="calendar">Calendar</TabsTrigger>
+            <TabsTrigger value="inbox">Inbox</TabsTrigger>
             <TabsTrigger value="listings">Listings</TabsTrigger>
             <TabsTrigger value="earnings">Earnings</TabsTrigger>
             <TabsTrigger value="profile">Profile</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="calendar" className="mt-6">
+            <ServiceCalendar provider canPublish={approved} listings={listings} />
+          </TabsContent>
+          <TabsContent value="inbox" className="mt-6">
+            <ServiceInbox provider />
+          </TabsContent>
 
           {/* Orders */}
           <TabsContent value="orders" className="mt-6">

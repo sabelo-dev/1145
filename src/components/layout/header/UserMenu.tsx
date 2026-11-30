@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { User, Store, Shield, ChevronDown, Truck, Car } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { User as UserType } from "@/types";
 
 interface UserMenuProps {
@@ -22,6 +23,7 @@ interface UserMenuProps {
 }
 
 const UserMenu: React.FC<UserMenuProps> = ({ user, isAdmin, isMerchant, isDriver, isInfluencer, logout }) => {
+  const { roles, teamWorkspaces, isRestaurateur } = useAuth();
   if (!user) {
     return (
       <Link to="/login">
@@ -72,7 +74,7 @@ const UserMenu: React.FC<UserMenuProps> = ({ user, isAdmin, isMerchant, isDriver
           </Link>
         </DropdownMenuItem>
         
-        {!isMerchant && user?.role === 'consumer' && (
+        {!isMerchant && !isAdmin && (
           <DropdownMenuItem asChild>
             <Link to="/merchant/register" className="flex items-center">
               <Store className="h-4 w-4 mr-2" />
@@ -81,7 +83,7 @@ const UserMenu: React.FC<UserMenuProps> = ({ user, isAdmin, isMerchant, isDriver
           </DropdownMenuItem>
         )}
         
-        {!isDriver && user?.role === 'consumer' && (
+        {!isDriver && !isAdmin && (
           <DropdownMenuItem asChild>
             <Link to="/driver/register" className="flex items-center">
               <Truck className="h-4 w-4 mr-2" />
@@ -90,7 +92,7 @@ const UserMenu: React.FC<UserMenuProps> = ({ user, isAdmin, isMerchant, isDriver
           </DropdownMenuItem>
         )}
 
-        {!isInfluencer && user?.role === 'consumer' && (
+        {!isInfluencer && !isAdmin && (
           <DropdownMenuItem asChild>
             <Link to="/influencer/register" className="flex items-center">
               <Truck className="h-4 w-4 mr-2" />
@@ -133,6 +135,12 @@ const UserMenu: React.FC<UserMenuProps> = ({ user, isAdmin, isMerchant, isDriver
           </DropdownMenuItem>
         )}
         
+        {roles.includes("lease_owner") && <DropdownMenuItem asChild><Link to="/lease/my-assets">Lease owner dashboard</Link></DropdownMenuItem>}
+        {roles.includes("lessee") && <DropdownMenuItem asChild><Link to="/lease/dashboard">My lease agreements</Link></DropdownMenuItem>}
+        {roles.includes("service_provider") && <DropdownMenuItem asChild><Link to="/hire/provider">Service provider dashboard</Link></DropdownMenuItem>}
+        {isRestaurateur && <DropdownMenuItem asChild><Link to="/eatery/dashboard">Eatery dashboard</Link></DropdownMenuItem>}
+        {teamWorkspaces.includes("pos") && <DropdownMenuItem asChild><Link to="/merchant/console">1145 POS</Link></DropdownMenuItem>}
+        {teamWorkspaces.includes("xixlv_staff") && <DropdownMenuItem asChild><Link to="/xixlv/workspace">XIXLV Workspace</Link></DropdownMenuItem>}
         {isAdmin && (
           <DropdownMenuItem asChild>
             <Link to="/admin/dashboard" className="flex items-center">
