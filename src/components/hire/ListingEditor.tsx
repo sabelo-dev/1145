@@ -5,7 +5,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { parseMinor, type ListingInput, type PackageInput } from "@/services/serviceMarketplace";
+import PhotoField from "@/components/eatery/PhotoField";
+import { parseMinor, uploadServiceListingImage, type ListingInput, type PackageInput } from "@/services/serviceMarketplace";
 import type { BriefField, ServiceCategory, ServiceListing } from "@/types/services";
 
 interface ListingEditorProps {
@@ -41,6 +42,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ listing, categories, onSa
     () => (listing?.required_brief_schema ?? []).map((f: BriefField) => ({ key: f.key, label: f.label, long: f.type === "textarea", required: f.required })));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
 
   const live = listing?.status === "published" || listing?.status === "paused";
   const setPackage = (index: number, changes: Partial<PackageDraft>) => setPackages(packages.map((p, i) => (i === index ? { ...p, ...changes } : p)));
@@ -109,9 +111,18 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ listing, categories, onSa
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <div>
-            <Label htmlFor="listing-image">Cover image link (optional)</Label>
-            <Input id="listing-image" type="url" inputMode="url" placeholder="https://…" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="mt-1.5 h-11" />
+          <div className="sm:col-span-2">
+            <PhotoField
+              id="listing-image"
+              label="Cover image (optional)"
+              kind="cover"
+              value={imageUrl}
+              onChange={setImageUrl}
+              onUpload={uploadServiceListingImage}
+              onBusyChange={setImageUploading}
+              shape="wide"
+              hint="Shown on your service listing."
+            />
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="listing-description">Full description: how you work and what the customer can expect</Label>
@@ -195,7 +206,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ listing, categories, onSa
 
       {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" variant="cta" size="lg" className="rounded-full" disabled={saving}>{saving && <Loader2 className="animate-spin" aria-hidden />} Save listing</Button>
+        <Button type="submit" variant="cta" size="lg" className="rounded-full" disabled={saving || imageUploading}>{saving && <Loader2 className="animate-spin" aria-hidden />} Save listing</Button>
         <Button type="button" variant="ghost" size="lg" className="rounded-full" disabled={saving} onClick={onCancel}>Cancel</Button>
       </div>
     </form>

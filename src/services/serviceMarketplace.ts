@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { paymentReturnUrl, submitPayFastForm } from "@/lib/payments";
+import { uploadPublicUserImage } from "@/lib/imageUploads";
 import type {
   BriefField, ProviderRating, ServiceAuditEntry, ServiceCategory, ServiceListing, ServiceMode, ServiceOrder,
   ServiceOrderEvent, ServiceOrderFile, ServiceOrderMessage, ServicePackage, ServicePayment, ServiceProvider,
@@ -215,6 +216,9 @@ export const fetchProviderPrivate = async (providerId: string) => {
 };
 
 export const submitProviderProfile = () => rpc("service_submit_provider_profile");
+
+export const uploadServiceListingImage = (userId: string, file: File) =>
+  uploadPublicUserImage(userId, file, "service-listing-images", "listing");
 
 export const fetchProviderListings = (providerId: string) =>
   many<ServiceListing>(db.from("service_listings").select("*, packages:service_packages(*), category:service_categories(id, name, slug)")

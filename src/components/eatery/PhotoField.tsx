@@ -19,10 +19,12 @@ interface PhotoFieldProps {
   shape?: "square" | "wide";
   /** Lets the parent block saving while a photo is still uploading. */
   onBusyChange?: (busy: boolean) => void;
+  /** Override the default eatery image uploader for other public image types. */
+  onUpload?: (userId: string, file: File) => Promise<string>;
 }
 
 /** A photo you can upload from your device (or camera on a phone), with a paste-a-link fallback. */
-const PhotoField: React.FC<PhotoFieldProps> = ({ id, label, value, onChange, kind, hint, shape = "square", onBusyChange }) => {
+const PhotoField: React.FC<PhotoFieldProps> = ({ id, label, value, onChange, kind, hint, shape = "square", onBusyChange, onUpload }) => {
   const { user } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -35,7 +37,7 @@ const PhotoField: React.FC<PhotoFieldProps> = ({ id, label, value, onChange, kin
     setUploading(true);
     onBusyChange?.(true);
     try {
-      onChange(await uploadEateryImage(user.id, file, kind));
+      onChange(await (onUpload ?? ((userId, image) => uploadEateryImage(userId, image, kind)))(user.id, file));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't upload that photo. Please try again.");
     } finally {
