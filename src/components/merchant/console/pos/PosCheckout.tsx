@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { Banknote, CheckCircle2, CreditCard, Landmark, Loader2, QrCode, X } from "lucide-react";
@@ -26,6 +26,8 @@ const Pay1145: React.FC<{
 }> = ({ storeId, storeName, amountMinor, register, onPaid, onCancel }) => {
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const started = useRef(false);
 
   useEffect(() => {
@@ -45,16 +47,65 @@ const Pay1145: React.FC<{
   });
 
   const reported = useRef(false);
+  const reportPaid = useCallback((paidRequest: PaymentRequest) => {
+    if (reported.current) return;
+    reported.current = true;
+    onPaid(paidRequest);
+  }, [onPaid]);
+
   useEffect(() => {
-    if (request && status.data?.status === "paid" && !reported.current) {
-      reported.current = true;
-      onPaid(request);
-    }
-  }, [request, status.data?.status, onPaid]);
+    if (request && status.data?.status === "paid") reportPaid(request);
+  }, [request, status.data?.status, reportPaid]);
 
   const cancel = async () => {
-    if (request && status.data?.status !== "paid") await cancelPaymentRequest(request.id).catch(() => undefined);
-    onCancel();
+    if (!request) {
+      if (error) onCancel();
+      return;
+    }
+
+    if (status.data?.status === "paid") {
+      reportPaid(request);
+      return;
+    }
+    if (status.data?.status === "refund_due") {
+      setCancelError("Payment arrived after cancellation. Do not take another payment; ask the store owner to reconcile or refund it.");
+      return;
+    }
+
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const result = await cancelPaymentRequest(request.id);
+      if (result.status === "paid") reportPaid(result);
+      else if (result.status === "refund_due") {
+        setCancelError("Payment arrived after cancellation. Do not take another payment; ask the store owner to reconcile or refund it.");
+      } else if (result.status === "cancelled" || result.status === "expired") {
+        onCancel();
+      } else {
+        const latest = await status.refetch();
+        if (latest.data?.status === "paid") reportPaid(request);
+        else if (latest.data?.status === "refund_due") {
+          setCancelError("Payment arrived after cancellation. Do not take another payment; ask the store owner to reconcile or refund it.");
+        } else if (latest.data?.status === "cancelled" || latest.data?.status === "expired") {
+          onCancel();
+        } else {
+          setCancelError("Payment cancellation is not confirmed. Keep this screen open and try again.");
+        }
+      }
+    } catch (e) {
+      const latest = await status.refetch();
+      if (latest.data?.status === "paid") reportPaid(request);
+      else if (latest.data?.status === "refund_due") {
+        setCancelError("Payment arrived after cancellation. Do not take another payment; ask the store owner to reconcile or refund it.");
+      } else if (latest.data?.status === "cancelled" || latest.data?.status === "expired") {
+        onCancel();
+      } else {
+        const message = e instanceof Error ? e.message : "The payment status could not be confirmed.";
+        setCancelError(`${message} Keep this screen open and try again.`);
+      }
+    } finally {
+      setCancelling(false);
+    }
   };
 
   const state = status.data?.status;
@@ -69,12 +120,19 @@ const Pay1145: React.FC<{
           <p className="text-lg font-semibold">Scan to pay {formatMinor(amountMinor)}</p>
           <div className="mx-auto w-fit rounded-md bg-white p-2"><QRCodeSVG value={paymentLink(request.public_token)} size={220} level="M" marginSize={2} /></div>
           <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            {state === "expired" || state === "cancelled" ? "This code has expired. Cancel and try again."
-              : <><Loader2 className="h-4 w-4 animate-spin" /> Waiting for the payment… it appears here by itself.</>}
+            {state === "expired" || state === "cancelled" ? "This payment request is no longer active."
+              : state === "refund_due" ? "Payment received after cancellation. Reconciliation is required before taking another payment."
+                : <><Loader2 className="h-4 w-4 animate-spin" /> Waiting for the payment… it appears here by itself.</>}
           </p>
         </>
       )}
-      <Button variant="outline" className="h-11 w-full gap-2" onClick={() => void cancel()}><X className="h-4 w-4" /> Cancel 1145 Pay</Button>
+      {status.error && <p role="alert" className="text-sm text-destructive">Payment status could not be refreshed. Keep this screen open and do not take another payment.</p>}
+      {cancelError && <p role="alert" className="text-sm text-destructive">{cancelError}</p>}
+      <Button variant="outline" className="h-11 w-full gap-2" onClick={() => void cancel()}
+        disabled={cancelling || (!request && !error) || state === "refund_due"}>
+        {cancelling ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+        {state === "cancelled" || state === "expired" ? "Close payment request" : state === "refund_due" ? "Payment requires reconciliation" : "Cancel 1145 Pay"}
+      </Button>
     </div>
   );
 };

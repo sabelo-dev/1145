@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Generates every logo, icon and splash image of the website and the three
-// apps (1145, 1145 Driver, 1145 POS) from the one official logo, so they
-// all match:
+// Generates the website and 1145 Android app brand assets from one official
+// logo. XIXLV keeps its separate wordmark:
 //   node scripts/generate-brand-assets.mjs
 //
 // The source is public/logo.png: the 1145 sphere on a transparent background
@@ -72,7 +71,7 @@ async function save(pipeline, file) {
 
 const mark = await logoMark();
 
-// Website (all three web builds share public/).
+// Website (all web builds share public/).
 for (const s of [96, 192, 512]) await save(resize(mark, s).png({ compressionLevel: 9 }), at(`public/logo-mark-${s}.png`));
 await save(resize(mark, 192).png({ compressionLevel: 9 }), at("public/pwa-icon-192x192.png"));
 await save(resize(mark, 512).png({ compressionLevel: 9 }), at("public/pwa-icon-512.png"));
@@ -94,7 +93,7 @@ const adaptiveXml = `<?xml version="1.0" encoding="utf-8"?>
     <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
 </adaptive-icon>
 `;
-for (const app of ["android", "android-driver", "android-orders", "android-logistics", "android-merchant"]) {
+for (const app of ["android", "android-driver", "android-orders", "android-logistics", "android-merchant", "android-provider", "android-lease"]) {
   const res = at(app, "app/src/main/res");
   if (!existsSync(res)) continue;
   for (const [density, k] of Object.entries(densities)) {

@@ -13,6 +13,17 @@ import { useToast } from "@/hooks/use-toast";
 import { CheckCircle, XCircle, Clock, Eye, FileText, AlertTriangle, DollarSign, Users, TrendingUp, Loader2 } from "lucide-react";
 import type { LeaseApplication, LeaseContract } from "@/types/leasing";
 
+type ProviderReview = {
+  id: string;
+  user_id: string;
+  company_name: string;
+  business_registration: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  status: "pending" | "approved" | "suspended" | "rejected";
+  created_at: string;
+};
+
 const statusVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
   switch (status) {
     case "approved": case "active": case "renewed": return "default";
@@ -26,7 +37,9 @@ const AdminLeases = () => {
   const { toast } = useToast();
   const [applications, setApplications] = useState<LeaseApplication[]>([]);
   const [contracts, setContracts] = useState<LeaseContract[]>([]);
+  const [providers, setProviders] = useState<ProviderReview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedApp, setSelectedApp] = useState<LeaseApplication | null>(null);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -34,11 +47,19 @@ const AdminLeases = () => {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
-      const [appsRes, contractsRes] = await Promise.all([
+      const [appsRes, contractsRes, providersRes] = await Promise.all([
         supabase.from("lease_applications").select("*").order("created_at", { ascending: false }),
         supabase.from("lease_contracts").select("*").order("created_at", { ascending: false }),
+        supabase.from("asset_providers")
+          .select("id,user_id,company_name,business_registration,contact_email,contact_phone,status,created_at")
+          .order("created_at", { ascending: false }),
       ]);
+      if (appsRes.error) throw appsRes.error;
+      if (contractsRes.error) throw contractsRes.error;
+      if (providersRes.error) throw providersRes.error;
+      setProviders((providersRes.data ?? []) as ProviderReview[]);
 
       if (appsRes.data) {
         const assetIds = [...new Set(appsRes.data.map((a: any) => a.asset_id))];
@@ -65,6 +86,7 @@ const AdminLeases = () => {
       }
     } catch (err) {
       console.error("Error fetching lease data:", err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -115,6 +137,23 @@ const AdminLeases = () => {
     }
   };
 
+  const handleProviderReview = async (provider: ProviderReview, status: "approved" | "rejected") => {
+    const key = `provider:${provider.id}`;
+    setProcessing(key);
+    try {
+      const { data, error } = await supabase.from("asset_providers").update({ status })
+        .eq("id", provider.id).eq("status", provider.status).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("Provider status changed. Refresh and try again.");
+      toast({ title: status === "approved" ? "Provider approved" : "Provider rejected" });
+      await fetchData();
+    } catch (err) {
+      toast({ title: "Provider review failed", description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setProcessing(null);
+    }
+  };
+
   const stats = {
     totalApplications: applications.length,
     pending: applications.filter(a => a.status === "pending").length,
@@ -130,6 +169,13 @@ const AdminLeases = () => {
         <Skeleton className="h-96 rounded-xl" />
       </div>
     );
+  }
+
+  if (loadError) {
+    return <div role="alert" className="space-y-3">
+      <p>Could not load leasing reviews.</p>
+      <Button variant="outline" onClick={() => void fetchData()}>Retry</Button>
+    </div>;
   }
 
   const statCards = [
@@ -160,6 +206,7 @@ const AdminLeases = () => {
       <Tabs defaultValue="applications">
         <TabsList className="rounded-xl">
           <TabsTrigger value="applications" className="rounded-lg">Applications ({applications.length})</TabsTrigger>
+          <TabsTrigger value="providers" className="rounded-lg">Providers ({providers.filter((provider) => provider.status === "pending").length} pending)</TabsTrigger>
           <TabsTrigger value="contracts" className="rounded-lg">Active ({contracts.filter(c => c.status === "active").length})</TabsTrigger>
           <TabsTrigger value="all-contracts" className="rounded-lg">All Contracts ({contracts.length})</TabsTrigger>
         </TabsList>
@@ -202,6 +249,53 @@ const AdminLeases = () => {
                             )}
                             <Button size="sm" variant="ghost" className="h-8 rounded-lg"><Eye className="h-3.5 w-3.5" /></Button>
                           </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="providers">
+          <Card className="border-0 ring-1 ring-border">
+            <CardContent className="p-0">
+              {providers.length === 0 ? (
+                <div className="text-center py-16">
+                  <h3 className="font-semibold text-lg mb-1">No Provider Profiles</h3>
+                  <p className="text-sm text-muted-foreground">Asset owner registrations will appear here for review.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader><TableRow>
+                    <TableHead>Provider</TableHead><TableHead>Registration</TableHead><TableHead>Contact</TableHead>
+                    <TableHead>Status</TableHead><TableHead>Applied</TableHead><TableHead>Actions</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {providers.map((provider) => (
+                      <TableRow key={provider.id}>
+                        <TableCell className="font-medium">{provider.company_name}</TableCell>
+                        <TableCell>{provider.business_registration || "—"}</TableCell>
+                        <TableCell>{provider.contact_email || provider.contact_phone || "—"}</TableCell>
+                        <TableCell><Badge variant={statusVariant(provider.status)} className="capitalize">{provider.status}</Badge></TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{new Date(provider.created_at).toLocaleDateString()}</TableCell>
+                        <TableCell>
+                          {provider.status === "pending" && (
+                            <div className="flex gap-1.5">
+                              <Button size="sm" variant="outline" disabled={processing === `provider:${provider.id}`}
+                                onClick={() => void handleProviderReview(provider, "approved")}>
+                                {processing === `provider:${provider.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5 text-emerald-600" />}
+                                <span className="sr-only">Approve {provider.company_name}</span>
+                              </Button>
+                              <Button size="sm" variant="outline" disabled={processing === `provider:${provider.id}`}
+                                onClick={() => void handleProviderReview(provider, "rejected")}>
+                                <XCircle className="h-3.5 w-3.5 text-destructive" />
+                                <span className="sr-only">Reject {provider.company_name}</span>
+                              </Button>
+                            </div>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

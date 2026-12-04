@@ -47,6 +47,7 @@ before(async () => {
   CREATE TABLE merchant_payment_requests(id uuid PRIMARY KEY, store_id uuid, amount_minor int, status text);
   `);
   await db.exec(await readFile(new URL("../supabase/migrations/20261120090000_merchant_pos.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/migrations/20261130130000_pos_shift_write_serialization.sql", import.meta.url), "utf8"));
 });
 after(async () => { await db.close(); });
 
@@ -231,6 +232,24 @@ test("shifts: one open per till, cash in and out, close with a count and varianc
   await assert.rejects(sell(shift.shift_id, [{ product_id: mug, quantity: 1 }], [{ method: "cash", amount_minor: 10000 }]), /Open a shift/);
   const again = await openShift(0);
   assert.notEqual(again.shift_id, shift.shift_id);
+});
+
+test("closed shifts reject late POS sales, voids, refunds, and cash movements", async () => {
+  const shift = await openShift(50000);
+  const sale = await sell(shift.shift_id, [{ product_id: mug, quantity: 1 }], [{ method: "cash", amount_minor: 10000 }]);
+  await one("SELECT pos_shift_close($1,60000,null) r", [shift.shift_id]);
+
+  await assert.rejects(db.query(`INSERT INTO pos_sales
+    (store_id,shift_id,sale_number,subtotal_minor,discount_minor,total_minor,tendered_minor,cashier_user_id,idempotency_key)
+    VALUES ($1,$2,99,10000,0,10000,10000,$3,'late-sale')`, [store, shift.shift_id, cashier]), /shift is closed/);
+  await assert.rejects(db.query("UPDATE pos_sales SET status='voided' WHERE id=$1", [sale.sale_id]), /shift is closed/);
+  await assert.rejects(db.query(`INSERT INTO pos_cash_movements
+    (shift_id,store_id,kind,amount_minor,reason,actor_user_id,idempotency_key)
+    VALUES ($1,$2,'pay_in',100,'Late cash',$3,'late-cash')`, [shift.shift_id, store, cashier]), /shift is closed/);
+  await assert.rejects(db.query(`INSERT INTO pos_refunds
+    (store_id,sale_id,shift_id,refund_number,amount_minor,method,reason,restocked,lines,actor_user_id,idempotency_key)
+    VALUES ($1,$2,$3,99,10000,'cash','Late refund',false,'[]',$4,'late-refund')`,
+  [store, sale.sale_id, shift.shift_id, cashier]), /shift is closed/);
 });
 
 test("people outside the store, or stores without POS, get nothing", async () => {

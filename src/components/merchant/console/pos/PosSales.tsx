@@ -134,7 +134,7 @@ const SaleDialog: React.FC<{ saleId: string | null; canManage: boolean; onClose:
         {sale.error && <p className="text-sm text-destructive">{(sale.error as Error).message}</p>}
         {s && mode === "view" && (
           <div className="space-y-3">
-            <PosReceipt sale={s} />
+            <PosReceipt sale={s} copy />
             {s.void_reason && <p className="text-sm text-muted-foreground">Voided: “{s.void_reason}”</p>}
             {s.refunds.map((r) => (
               <p key={r.refund_id} className="text-sm text-muted-foreground">

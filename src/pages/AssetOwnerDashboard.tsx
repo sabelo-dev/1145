@@ -52,7 +52,7 @@ export default function AssetOwnerDashboard() {
   });
   const register = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("asset_providers").insert({ user_id: user!.id, company_name: "My Assets", status: "approved" });
+      const { error } = await supabase.from("asset_providers").insert({ user_id: user!.id, company_name: "My Assets", status: "pending" });
       if (error) throw error;
     },
     onSuccess: async () => { await Promise.all([portfolio.refetch(), refreshUserProfile()]); },
@@ -116,6 +116,11 @@ export default function AssetOwnerDashboard() {
         <div><dt className="text-sm text-muted-foreground">Recorded payments</dt><dd className="text-xl font-semibold">{contracts.data ? formatCurrency(contracts.data.reduce((sum, contract) => sum + (contract.total_paid ?? 0), 0)) : (assets.length ? "—" : formatCurrency(0))}</dd></div>
       </dl>
     </section>
+    {profile.status !== "approved" && <p role="status" className="text-sm text-muted-foreground">
+      {profile.status === "pending"
+        ? "Your provider profile is awaiting review. You can list assets after it is approved."
+        : "Your provider profile is not approved for listing assets. Contact support for assistance."}
+    </p>}
     {portfolio.isRefetchError && <p role="alert" className="text-sm text-destructive">Refresh failed. The last loaded asset information is shown below.</p>}
     <RoleAppSuggestion app="lease" />
     <Tabs defaultValue="assets">

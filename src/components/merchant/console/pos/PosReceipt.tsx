@@ -18,7 +18,7 @@ const addressLine = (a: PosSale["store"]["address"]) =>
   a ? [a.street, a.city].filter(Boolean).join(", ") : "";
 
 /** The receipt as plain text, for sharing to WhatsApp, SMS, email or a printer app. */
-export function receiptText(sale: PosSale): string {
+export function receiptText(sale: PosSale, copy = false): string {
   const w = 32;
   const row = (left: string, right: string) => {
     const space = Math.max(1, w - left.length - right.length);
@@ -34,6 +34,7 @@ export function receiptText(sale: PosSale): string {
   if (sale.store.vat_number) out.push(`VAT no. ${sale.store.vat_number}`);
   out.push(sale.store.vat_number ? "TAX INVOICE" : "RECEIPT");
   if (STATUS_TEXT[sale.status]) out.push(`*** ${STATUS_TEXT[sale.status]} ***`);
+  if (copy) out.push("*** COPY ***");
   out.push(`${saleNo(sale.sale_number)}  ${format(new Date(sale.created_at), "d MMM yyyy HH:mm")}`);
   out.push(`${sale.register_name}${sale.cashier ? ` · ${sale.cashier}` : ""}`);
   out.push("-".repeat(w));
@@ -56,7 +57,7 @@ export function receiptText(sale: PosSale): string {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 /** Prints an 80 mm slip through the browser's print dialog (USB or network receipt printers). */
-function printReceipt(sale: PosSale) {
+function printReceipt(sale: PosSale, copy: boolean) {
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
@@ -65,7 +66,7 @@ function printReceipt(sale: PosSale) {
   doc.open();
   doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(saleNo(sale.sale_number))}</title>
 <style>@page{size:80mm auto;margin:4mm}body{font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;margin:0;color:#000}
-pre{white-space:pre-wrap;margin:0}</style></head><body><pre>${esc(receiptText(sale))}</pre></body></html>`);
+pre{white-space:pre-wrap;margin:0}</style></head><body><pre>${esc(receiptText(sale, copy))}</pre></body></html>`);
   doc.close();
   const win = frame.contentWindow!;
   const cleanup = () => setTimeout(() => frame.remove(), 500);
@@ -73,8 +74,8 @@ pre{white-space:pre-wrap;margin:0}</style></head><body><pre>${esc(receiptText(sa
   setTimeout(() => { win.focus(); win.print(); cleanup(); }, 50);
 }
 
-async function shareReceipt(sale: PosSale) {
-  const text = receiptText(sale);
+async function shareReceipt(sale: PosSale, copy: boolean) {
+  const text = receiptText(sale, copy);
   const title = `${sale.store.name} receipt ${saleNo(sale.sale_number)}`;
   try {
     if (isNative()) {
@@ -100,26 +101,26 @@ export function whatsappNumber(phone: string | null): string | null {
 }
 
 /** A sale's receipt as it prints, with buttons to print, share or WhatsApp it. */
-const PosReceipt: React.FC<{ sale: PosSale; actions?: boolean }> = ({ sale, actions = true }) => {
+const PosReceipt: React.FC<{ sale: PosSale; actions?: boolean; copy?: boolean }> = ({ sale, actions = true, copy = false }) => {
   const wa = whatsappNumber(sale.customer_phone);
   return (
     <div className="space-y-3">
       <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-3 font-mono text-[13px] leading-snug">
-        {receiptText(sale)}
+        {receiptText(sale, copy)}
       </pre>
       {actions && (
         <div className="flex flex-wrap gap-2">
           {!isNative() && (
-            <Button variant="outline" className="h-11 flex-1 gap-2" onClick={() => printReceipt(sale)}>
+            <Button variant="outline" className="h-11 flex-1 gap-2" onClick={() => printReceipt(sale, copy)}>
               <Printer className="h-4 w-4" /> Print
             </Button>
           )}
-          <Button variant="outline" className="h-11 flex-1 gap-2" onClick={() => void shareReceipt(sale)}>
+          <Button variant="outline" className="h-11 flex-1 gap-2" onClick={() => void shareReceipt(sale, copy)}>
             <Share2 className="h-4 w-4" /> {isNative() ? "Share or print" : "Share"}
           </Button>
           {wa && (
             <Button variant="outline" className="h-11 flex-1 gap-2" asChild>
-              <a href={`https://wa.me/${wa}?text=${encodeURIComponent(receiptText(sale))}`} target="_blank" rel="noreferrer">
+              <a href={`https://wa.me/${wa}?text=${encodeURIComponent(receiptText(sale, copy))}`} target="_blank" rel="noreferrer">
                 <MessageCircle className="h-4 w-4" /> WhatsApp
               </a>
             </Button>
